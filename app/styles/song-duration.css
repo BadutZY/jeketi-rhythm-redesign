@@ -1,0 +1,40 @@
+/* Badge durasi lagu di pojok kanan atas cover kartu pilih lagu
+   (dibuat oleh app/game/legacy/song-duration.js). */
+.song-duration {
+  position: absolute;
+  top: calc(var(--cw, 150px) * 0.035);
+  right: calc(var(--cw, 150px) * 0.035);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28em;
+  padding: 0.32em 0.62em 0.3em 0.48em;
+  border-radius: 999px;
+  font: 700 clamp(10px, calc(var(--cw, 150px) * 0.068), 16px)/1 'Fredoka', var(--font-ui, sans-serif);
+  letter-spacing: 0.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #fff;
+  background: rgba(58, 33, 64, 0.78);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.song-duration-ico {
+  width: 1.05em;
+  height: 1.05em;
+  flex: none;
+  color: #ffb3d1;
+}
+.song-duration-t { display: block; }
+
+#song-grid .song-card.selected .song-duration {
+  background: rgba(224, 72, 138, 0.88);
+}
+#song-grid .song-card.selected .song-duration-ico { color: #fff; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  #song-grid .song-duration { border-width: 1.5px; }
+}

@@ -18,6 +18,7 @@ export const SCRIPTS = [
   "legacy/daily",
   "legacy/credits",
   "legacy/game",
+  "legacy/song-duration", // badge durasi lagu di kartu pilih lagu   (app/game/legacy/song-duration.js)
   "legacy/leaderboard",
   "legacy/gifts",
 ] as const;

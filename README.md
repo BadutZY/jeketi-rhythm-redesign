@@ -78,3 +78,9 @@ lalu jalankan `npm run check:assets`.
   fill in your own project URL/key to enable it.
 - Analytics, service worker, auto-updater and the pack downloader of the original site
   were left out.
+
+## UI polish update
+- `app/styles/polish.css`: unified smooth open/close animations and refreshed visuals for Option, Daily, My Card (+ card viewer), Credits, Card Shop and pack opening.
+- Option → **Skip Pack Animation**: when ON, opening a pack shows all cards at once (no rip / one-by-one reveal). OFF keeps the normal flow.
+- Credits now include the original website (https://jeketi-rhythm.web.id/).
+- Script cache-bust bumped to `?v=76` in `app/GameLoader.tsx`.

@@ -44,7 +44,7 @@
   flex-direction: column;
   align-items: center;
   overflow: hidden;
-  --cw: clamp(74px, min(15vw, calc((100dvh - 262px) * .75)), 230px);
+  --cw: clamp(74px, min(15vw, calc((100dvh - 262px - var(--chips-extra, 0px)) * .75)), 230px);
   --gap: calc(var(--cw) * .13);
 }
 

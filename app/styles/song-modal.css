@@ -16,6 +16,11 @@
   position: absolute; inset: 0;
   background: radial-gradient(ellipse at 50% 42%, rgba(70, 24, 84, .55), rgba(5, 2, 10, .84) 72%);
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  /* Bar kartu di bawah layar (#squad-bar) + pil tag "TEAM +%" DIKECUALIKAN dari blur & gelap.
+     --cp-mask berisi mask SVG (dibuat game.js / cpSyncSquad) yang bentuknya pas dengan bar. */
+  -webkit-mask-image: var(--cp-mask, none); mask-image: var(--cp-mask, none);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
 }
 
 .cp-box {
@@ -207,6 +212,20 @@
   opacity: 1; transform: none; animation: none; padding: 8px 6px 6px;
   background: #fff; border: 2px solid rgba(58, 33, 64, .1); border-radius: 14px; box-shadow: 0 3px 0 rgba(58, 33, 64, .1);
 }
+/* Kotak statistik mengikuti lebar angkanya (tidak ada angka yang keluar kotak) */
+#results.hs-view .results-stats {
+  container-type: inline-size; display: flex; flex-wrap: nowrap; justify-content: center; align-items: stretch;
+  gap: clamp(6px, 2.4cqi, 12px);
+}
+#results.hs-view .results-stat {
+  flex: 1 1 auto; width: auto; max-width: none; min-width: 0; box-sizing: border-box;
+  padding: 8px clamp(8px, 3.2cqi, 16px) 6px;
+}
+#results.hs-view .results-label { white-space: nowrap; }
+#results.hs-view .results-value {
+  white-space: nowrap; line-height: 1.12; font-variant-numeric: tabular-nums;
+  font-size: clamp(17px, 6.3cqi, 30px);
+}
 #results.hs-view .judge-cell { border-radius: 8px; }
 
 #results.hs-view .hs-close {
@@ -242,25 +261,5 @@
 @media (prefers-reduced-motion: reduce) {
   .cp-vinyl i, .cp-btns .cp-yes, .cp-bg::after, #results.hs-view .hs-panel::after { animation: none; }
 }
-/* Cover di menu utama dikosongkan selama modal PLAY terbuka (cover-nya sedang "terbang" di modal).
-   Memakai opacity (BUKAN visibility:hidden) supaya gambar cover tetap ter-decode & tergambar di
-   layer-nya. Dengan visibility:hidden browser membuang gambar dari cache decode, sehingga saat
-   ditampilkan lagi foto cover kosong sebentar lalu muncul (itulah efek "hilang dulu"). */
-.song-cover.cp-src-empty { opacity: 0 !important; transition: none !important; }
-
-/* Backdrop (blur + gelap) tidak menutupi bar kartu di bawah layar: kartunya tetap jelas.
-   Variabel diisi game.js (cpSyncSquad): --cp-sq-h = tinggi #squad-bar (0px kalau tidak tampil),
-   --cp-tag-ov/-l/-rw = bagian tag "TEAM +%" yang menonjol di atas bar (supaya tidak terpotong).
-   Mask = gabungan 3 area yang MASIH di-blur: atas, serta sisi kiri dan kanan tag. */
-.cp-backdrop {
-  --cp-m1: calc(100% - var(--cp-sq-h, 0px) - var(--cp-tag-ov, 0px));
-  /* posisi dalam persen dihitung dari (tinggi layar - tinggi layer), jadi cukup dikurangi tinggi bar */
-  --cp-m2: calc(100% - var(--cp-sq-h, 0px));
-  -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000), linear-gradient(#000, #000);
-  mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000), linear-gradient(#000, #000);
-  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-  -webkit-mask-size: 100% var(--cp-m1), var(--cp-tag-l, 0px) var(--cp-tag-ov, 0px), var(--cp-tag-rw, 0px) var(--cp-tag-ov, 0px);
-  mask-size: 100% var(--cp-m1), var(--cp-tag-l, 0px) var(--cp-tag-ov, 0px), var(--cp-tag-rw, 0px) var(--cp-tag-ov, 0px);
-  -webkit-mask-position: 0 0, 0 var(--cp-m2), 100% var(--cp-m2);
-  mask-position: 0 0, 0 var(--cp-m2), 100% var(--cp-m2);
-}
+/* Cover di menu utama dikosongkan selama modal PLAY terbuka (cover-nya sedang "terbang" di modal). */
+.song-cover.cp-src-empty { visibility: hidden !important; }

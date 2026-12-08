@@ -144,6 +144,7 @@
           headTitle = $('.pk-head h2'), headSub = $('.pk-head p'), burstEl = $('.cv-burst'), fx = $('.pk-fx'),
           flashEl = $('.pk-flash'), auraEl = $('.pk-aura'), stageEl = $('.pk-stage'), rowEl = $('.pk-row');
     const slots = Array.from(ov.querySelectorAll('.pk-slot'));
+    slots.forEach((sl, i) => { sl.style.setProperty('--k', i); sl.dataset.tier = drops[i].t.id.toLowerCase(); sl.dataset.label = drops[i].isNew ? 'NEW' : '×' + drops[i].n; if (drops[i].isNew) sl.dataset.new = '1'; });
     const shapes = clipShapes();
     ov.querySelectorAll('.pk-part').forEach(el => { el.style.clipPath = shapes.top; });
     $('.pk-body').style.clipPath = shapes.body;
@@ -447,6 +448,26 @@
     ov.addEventListener('click', (e) => { if (!e.target.closest('button')) advance(); });
     $('.pk-skip').addEventListener('click', skipAll);
     $('.pk-done').addEventListener('click', close);
+
+    // Opsi "Skip Pack Animation" (Option): langsung tampilkan semua kartu tanpa sobek / reveal satu per satu.
+    let skipOn = false;
+    try { skipOn = JSON.parse(localStorage.getItem('jeketi.options') || '{}').skipPack === true; } catch (e) {  }
+    if (skipOn) {
+      setPhase('flying');
+      ov.classList.add('open', 'instant');
+      packEl.style.display = 'none';
+      hintEl.textContent = '';
+      idx = n;
+      drops.forEach((d, i) => {
+        const c = Cards.makeCard(d.m, d.t, true);
+        c.classList.add('pk-instant');
+        c.style.setProperty('--k', i);
+        slots[i].appendChild(c);
+        cards.push(c);
+        setTimeout(() => { if (!closed) snd('deal', i, Cards.TIERS.indexOf(d.t)); }, 160 + i * 110);
+      });
+      setTimeout(() => { if (!closed) finish(); }, 260 + n * 110);
+    }
 
     return drops;
   }

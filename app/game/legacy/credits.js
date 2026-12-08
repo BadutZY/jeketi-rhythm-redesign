@@ -15,6 +15,8 @@
   crScreen.innerHTML = '<div class="cr-head"><button class="cr-back gif-btn" type="button" aria-label="Back"><span class="back-pill">BACK</span></button></div>' +
     '<div class="cr-body"><div class="cr-stage"><img class="cr-neru" src="images/neru.png" alt="Neru" onerror="this.style.display=\'none\'"><div class="cr-neru-top"><img class="cr-illusby-t" src="images/credits-illusby-text.png" alt="illustration by"><button type="button" class="cr-link cr-neru-btn gif-btn" data-url="https://x.com/vhyrie_" aria-label="@vhyrie_ on X"><span class="back-pill cr-neru-pill">@vhyrie_</span></button></div><div class="desk-paper cr-paper"><div class="pin pin-tl"></div><div class="pin pin-tr"></div>' +
     '<img class="cr-gif" src="images/credits.gif" alt="Credits" onerror="this.style.display=\'none\'">' +
+    '<div class="cr-orig-wrap"><span class="cr-orig-t">original website</span><button type="button" class="cr-link cr-orig-btn gif-btn" data-url="https://jeketi-rhythm.web.id/" aria-label="Open the original JEKETI RHYTHM website"><span class="back-pill cr-orig-pill"><span class="cr-orig-url">jeketi-rhythm.web.id</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7zM5 5h6v2H5v12h12v-6h2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg></span></button>' +
+    '</div>' +
     '<div class="cr-ent-wrap"><img class="cr-fontby" src="images/credits-fontby.png" alt="font by">' +
     '<button type="button" class="cr-ent gif-btn" aria-label="@ent_stuff on X"><span class="back-pill cr-ent-pill">@ent_stuff</span></button></div>' +
     '<img class="cr-nata" src="images/nata.png" alt="Nata" onerror="this.style.display=\'none\'">' +
@@ -23,7 +25,9 @@
     '</div></div>';
   document.body.appendChild(crScreen);
   const crOpen = () => crScreen.classList.contains('show');
-  crBtn.addEventListener('click', () => crScreen.classList.add('show'));
+  let crEnterT = 0;
+  const crShow = () => { crScreen.classList.remove('cr-enter'); void crScreen.offsetWidth; crScreen.classList.add('show', 'cr-enter'); clearTimeout(crEnterT); crEnterT = setTimeout(() => crScreen.classList.remove('cr-enter'), 1700); };
+  crBtn.addEventListener('click', crShow);
   crScreen.addEventListener('click', (e) => { if (e.target.closest('.cr-back')) crScreen.classList.remove('show');
     else if (e.target.closest('.cr-ent')) window.open('https://x.com/ent_stuff', '_blank', 'noopener,noreferrer');
     else { const l = e.target.closest('.cr-link'); if (l) window.open(l.dataset.url, '_blank', 'noopener,noreferrer'); }

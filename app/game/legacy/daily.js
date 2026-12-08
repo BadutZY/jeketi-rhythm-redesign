@@ -132,6 +132,7 @@
 
   const canCheckIn = () => { const k = dateKey(); return !!k && k > String(S.last || ''); };
   let busy = false;
+  let justDay = 0, justT = 0, enterT = 0;
   const nextDay = () => (S.day >= 7 ? 1 : S.day + 1);
   function packKinds() {
     try {
@@ -168,6 +169,7 @@
       const d = nextDay();
       if (!giveReward(DAYS[d - 1])) { toast('Something is already opening. Try again in a moment.'); return; }
       S.day = d; S.last = dateKey(); S.total = (S.total || 0) + 1;
+      justDay = d; clearTimeout(justT); justT = setTimeout(() => { justDay = 0; }, 1600);
       save(); refreshDot(); render();
     } finally { busy = false; }
   }
@@ -211,7 +213,7 @@
       if (P) { cls = 't-pack'; ico = '<span class="dy-ico">' + Icon.svg(P.emblem) + '</span>'; lab = esc(P.name.replace(' Pack', '')) + ' pack'; }
       else { cls = 't-pts'; ico = '<i class="pt-coin">P</i>'; lab = '150 Point'; }
     }
-    return '<div class="dy-day ' + cls + ' ' + state + (i === 7 ? ' big' : '') + '"><small>DAY ' + i + '</small>' + ico + '<b>' + lab + '</b>' +
+    return '<div class="dy-day ' + cls + ' ' + state + (i === 7 ? ' big' : '') + (state === 'done' && i === justDay ? ' just' : '') + '" style="--i:' + (i - 1) + '"><small>DAY ' + i + '</small>' + ico + '<b>' + lab + '</b>' +
       (i === 7 ? '<em class="dy-crown">' + Icon.svg('star') + ' BIG PRIZE ' + Icon.svg('star') + '</em>' : '') + (state === 'done' ? '<i class="dy-tick">' + Icon.svg('check') + '</i>' : '') + '</div>';
   }
   const TIER_NAME = { easy: 'EASY', med: 'MEDIUM', hard: 'HARD' };
@@ -227,7 +229,7 @@
     let ml = '';
     S.m.list.forEach((it, i) => {
       const d = DEF[it.id], done = it.p >= d.target, pc = Math.round(100 * it.p / d.target);
-      ml += '<div class="dy-m ' + d.tier + (it.c ? ' claimed' : '') + '"><div class="dy-mt"><em class="dy-tag">' + TIER_NAME[d.tier] + '</em><b>' + esc(d.text) + '</b>' +
+      ml += '<div class="dy-m ' + d.tier + (it.c ? ' claimed' : '') + (done && !it.c ? ' ready' : '') + '" style="--i:' + i + '"><div class="dy-mt"><em class="dy-tag">' + TIER_NAME[d.tier] + '</em><b>' + esc(d.text) + '</b>' +
         '<div class="dy-bar"><i style="width:' + pc + '%"></i><span>' + it.p + ' / ' + d.target + '</span></div></div>' +
         '<div class="dy-mr"><span class="dy-rw"><i class="pt-coin">P</i>+' + MISSION_REWARD[d.tier] + '</span>' +
         (it.c ? '<span class="dy-done">' + Icon.svg('check') + ' DONE</span>' : (done ? '<button class="dy-claim" type="button" data-i="' + i + '">CLAIM</button>' : '')) + '</div></div>';
@@ -236,8 +238,11 @@
     const bonus = '<div class="dy-bonus' + (S.m.bonus ? ' claimed' : '') + (bonusReady ? ' ready' : '') + '"><span>' + Icon.svg('trophy') + ' ALL 3 DONE BONUS <i class="pt-coin">P</i>+' + ALL_BONUS + '</span>' +
       (S.m.bonus ? '<span class="dy-done">' + Icon.svg('check') + ' DONE</span>' : (bonusReady ? '<button class="dy-bonus-btn" type="button">CLAIM</button>' : '<small>' + S.m.list.filter(x => x.c).length + ' / 3</small>')) + '</div>';
     const missionDot = S.m.list.some(it => !it.c && it.p >= DEF[it.id].target) || bonusReady;
+    let seg = '';
+    for (let k = 1; k <= 7; k++) seg += '<i class="' + (k <= claimed ? 'on' : '') + '"></i>';
+    const streak = '<div class="dy-streak"><span class="dy-streak-t">' + Icon.svg('star') + ' STREAK <b>' + claimed + '</b> / 7</span><div class="dy-streak-bar">' + seg + '</div></div>';
     body.innerHTML =
-      '<section class="dy-col dy-left"><h3 class="dy-rib pink">CHECK-IN' + (can ? '<i class="dy-dot"></i>' : '') + '</h3><div class="dy-days">' + days + '</div>' +
+      '<section class="dy-col dy-left"><h3 class="dy-rib pink">CHECK-IN' + (can ? '<i class="dy-dot"></i>' : '') + '</h3>' + streak + '<div class="dy-days">' + days + '</div>' +
       '<button class="dy-checkin-btn" type="button"' + (can ? '' : ' disabled') + '>' + (can ? 'CHECK IN · DAY ' + nd : (timeOk() ? 'COME BACK TOMORROW' : 'CONNECTING…')) + '</button>' +
       '<div class="dy-note">Missing a day never resets your calendar. New day starts at 00:00 ' + (window.TT ? TT.RESET_LABEL : 'WIB') + '.</div></section>' +
       '<section class="dy-col dy-right"><h3 class="dy-rib blue">MISSIONS' + (missionDot ? '<i class="dy-dot"></i>' : '') + '<small class="dy-reset">new in <b></b></small></h3>' +
@@ -253,7 +258,13 @@
     el.textContent = [Math.floor(s / 3600), Math.floor(s % 3600 / 60), s % 60].map(v => pad(v)).join(':');
     const k = dateKey(); if (k && k !== S.m.date) { ensureToday(); render(); refreshDot(); }
   }
-  function show() { ensureToday(); render(); screen.classList.add('show'); clearInterval(timer); timer = setInterval(tickReset, 1000); }
+  function show() {
+    ensureToday(); render();
+    screen.classList.remove('dy-enter'); void screen.offsetWidth;
+    screen.classList.add('show', 'dy-enter');
+    clearTimeout(enterT); enterT = setTimeout(() => screen.classList.remove('dy-enter'), 1700);
+    clearInterval(timer); timer = setInterval(tickReset, 1000);
+  }
   function hide() { screen.classList.remove('show'); clearInterval(timer); refreshDot(); }
 
   screen.addEventListener('click', (e) => {

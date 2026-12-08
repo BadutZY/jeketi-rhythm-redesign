@@ -8,6 +8,11 @@ import "./styles/daily.css";
 import "./styles/credits.css";
 import "./styles/song-modal.css";
 import "./styles/center-stage.css";
+import "./styles/polish.css";
+import "./styles/my-cards.css";
+import "./styles/pause-finish.css";
+import "./styles/gameplay.css";
+import "./styles/song-duration.css";
 
 export const metadata: Metadata = {
   title: "JEKETI RHYTHM",

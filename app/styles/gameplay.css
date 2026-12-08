@@ -1,0 +1,459 @@
+/* =====================================================================
+   GAMEPLAY HUD  (tampilan saja - tidak ada logika game yang diubah)
+   Dimuat PALING AKHIR di layout.tsx supaya menimpa aturan gameplay lama
+   di style.css.
+
+   Tata letak:
+     - Lintasan (canvas) tetap di tengah, tidak disentuh.
+     - Feedback ada di TENGAH ATAS lintasan, sedikit di atas angka countdown
+       (3 - 2 - 1), ditumpuk dari atas ke bawah:
+           judgement    (PERFECT / GREAT / MISS ...) - posisi tetap
+           timing       (EARLY / LATE)               - tepat di bawah judgement
+           tier banner  (COOL! / SUPER! / ...)       - di bawah timing
+     - Kolom kanan, menempel dekat lintasan, ditumpuk dan rata tengah:
+           combo plate -> skor -> life bar   (lebarnya sama semua)
+     - Pause di pojok kiri atas.
+
+   Rumus geometri di bawah sama dengan layoutField() di game.js:
+       lebar lintasan = min(W * 0.58, H * 1.15, 820)
+       garis hit      = 78% tinggi layar
+   ===================================================================== */
+
+:root {
+  --gp-h: 100vh;
+  --gp-ink: #111111;
+  --gp-ring: rgba(253, 251, 247, 0.55);                  /* tepi "stiker" krem */
+  --gp-fw: min(58vw, calc(var(--gp-h) * 1.15), 820px);   /* lebar lintasan di garis hit */
+  --gp-gut: calc((100vw - var(--gp-fw)) / 2);            /* lebar gutter kiri / kanan   */
+  --gp-lx: calc(var(--gp-gut) / 2);                      /* titik tengah gutter kiri    */
+  --gp-cw: min(calc(var(--gp-gut) * 0.74), 240px);       /* lebar kolom samping         */
+  --gp-pad: max(16px, calc(env(safe-area-inset-top, 0px) + 10px));
+  --gp-edge: max(22px, calc(env(safe-area-inset-right, 0px) + 14px));
+  --gp-score-fs: clamp(12px, min(calc(var(--gp-h) * 0.034), calc(var(--gp-cw) * 0.095)), 28px);
+
+  /* judgement: TENGAH ATAS, sedikit di atas angka countdown (countdown ada di
+     top 42%, tingginya sekitar 24vh, jadi sisi atas angkanya kira-kira 34%) */
+  --gp-judge-fs: clamp(18px, calc(var(--gp-h) * 0.064), 44px);
+  --gp-judge-y: calc(var(--gp-h) * 0.25);
+  --gp-timing-y: calc(var(--gp-judge-y) + var(--gp-judge-fs) * 1.2);
+  /* banner tier (notif combo berganti warna): tepat di bawah judgement + timing */
+  --gp-banner-y: calc(var(--gp-timing-y) + var(--gp-h) * 0.04);
+
+  /* KOLOM KANAN: combo -> skor -> life */
+  --gp-combo-y: calc(var(--gp-h) * 0.23);
+  --gp-combo-fs: clamp(30px, min(calc(var(--gp-h) * 0.1), calc(var(--gp-gut) * 0.24)), 72px);
+  --gp-label-fs: clamp(9px, calc(var(--gp-h) * 0.021), 14px);
+  --gp-next-fs: clamp(9px, calc(var(--gp-h) * 0.02), 13px);
+  /* tinggi combo dibuat tetap, supaya skor tidak tertimpa / ikut bergeser */
+  --gp-combo-h: calc(var(--gp-combo-fs) * 2.36 + var(--gp-label-fs) * 0.85 + var(--gp-next-fs) * 1.55 + 20px);
+  --gp-stack-gap: clamp(14px, calc(var(--gp-h) * 0.024), 22px);   /* jarak combo -> skor */
+  --gp-score-h: calc(var(--gp-score-fs) * 1.7 + 6px);
+  --gp-life-h: 14px;
+  --gp-score-y: calc(var(--gp-combo-y) + var(--gp-combo-h) + var(--gp-stack-gap));
+  --gp-life-y: calc(var(--gp-score-y) + var(--gp-score-h) + 14px);
+
+  /* JARAK KE LINTASAN: ubah angka ini kalau mau lebih dekat / lebih jauh */
+  --gp-track-gap: 20px;
+  /* lintasan berbentuk trapesium: hitung setengah lebarnya di ujung BAWAH kolom
+     (titik terlebar yang bersebelahan). S_FAR = 0.34 di game.js */
+  --gp-edge-half: calc(var(--gp-fw) * 0.17 + var(--gp-fw) * 0.33 *
+    ((var(--gp-life-y) + var(--gp-life-h)) / (var(--gp-h) * 0.78)));
+  /* titik tengah kolom kanan (tidak boleh keluar layar) */
+  --gp-rx: min(
+    calc(50vw + var(--gp-edge-half) + var(--gp-track-gap) + var(--gp-cw) / 2),
+    calc(100vw - var(--gp-cw) / 2 - var(--gp-edge))
+  );
+}
+@supports (height: 100dvh) {
+  :root { --gp-h: 100dvh; }
+}
+
+/* ---------------------------------------------------------------------
+   LATAR PANGGUNG  (di belakang & di depan canvas lintasan)
+   --------------------------------------------------------------------- */
+#playfield::before,
+#playfield::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* di belakang lintasan: lampu panggung + cahaya lantai di garis hit */
+#playfield::before {
+  background:
+    radial-gradient(ellipse calc(var(--gp-fw) * 0.62) calc(var(--gp-h) * 0.2) at 50% 78%,
+      rgba(255, 107, 166, 0.30) 0%, rgba(255, 107, 166, 0.10) 55%, transparent 100%),
+    radial-gradient(ellipse 26% 70% at 8% 62%, rgba(77, 168, 255, 0.13) 0%, transparent 100%),
+    radial-gradient(ellipse 26% 70% at 92% 62%, rgba(255, 107, 166, 0.13) 0%, transparent 100%),
+    radial-gradient(ellipse 40% 34% at 50% 0%, rgba(120, 90, 255, 0.12) 0%, transparent 100%);
+}
+/* di depan lintasan: vinyet tipis supaya fokus ke tengah */
+#playfield::after {
+  background:
+    radial-gradient(ellipse 78% 82% at 50% 58%, transparent 58%, rgba(3, 1, 8, 0.5) 100%);
+}
+
+/* ---------------------------------------------------------------------
+   SKOR  (kolom kanan, tepat di bawah kotak combo)
+   --------------------------------------------------------------------- */
+#score {
+  top: var(--gp-score-y);
+  left: calc(var(--gp-rx) - var(--gp-cw) / 2);   /* tanpa transform, jadi animasi 'pop' skor tetap jalan */
+  right: auto;
+  width: var(--gp-cw);
+  height: var(--gp-score-h);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.32em 0.4em 0.28em;
+  text-align: center;
+  font-family: var(--font-game);
+  font-size: var(--gp-score-fs);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  border: 3px solid var(--gp-ink);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(44, 18, 72, 0.9) 0%, rgba(14, 6, 28, 0.94) 100%);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, currentColor 55%, transparent),
+    inset 0 5px 0 rgba(255, 255, 255, 0.07),
+    0 0 0 3px var(--gp-ring),
+    0 4px 0 3px var(--gp-ink),
+    0 0 18px color-mix(in srgb, currentColor 30%, transparent);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.65);
+  transform-origin: 50% 50%;
+  transition: color 0.25s ease, box-shadow 0.25s ease, text-shadow 0.25s ease;
+}
+
+/* ---------------------------------------------------------------------
+   LIFE BAR  (tepat di bawah skor, selebar kotak combo)
+   --------------------------------------------------------------------- */
+#life {
+  top: var(--gp-life-y);
+  left: calc(var(--gp-rx) - var(--gp-cw) / 2);
+  right: auto;
+  margin: 0;
+  transform: none;
+  width: var(--gp-cw);
+  height: var(--gp-life-h);
+  box-sizing: border-box;
+  border: 3px solid var(--gp-ink);
+  border-radius: 999px;
+  background: rgba(8, 3, 16, 0.72);
+  box-shadow: 0 0 0 3px var(--gp-ring), 0 3px 0 3px var(--gp-ink), 0 0 12px rgba(60, 181, 74, 0.25);
+}
+#life::after {                       /* garis pemisah segmen */
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(90deg,
+    transparent 0 calc(20% - 2px), rgba(0, 0, 0, 0.5) calc(20% - 2px) 20%);
+}
+#life-fill {
+  box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.35);
+  /* isi life bar menyusut/mengisi dengan halus, tanpa loncat */
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease;
+  will-change: transform;
+}
+#life { transition: box-shadow 0.3s ease; }
+#life.low {
+  box-shadow: 0 0 0 3px var(--gp-ring), 0 3px 0 3px var(--gp-ink), 0 0 16px rgba(255, 60, 60, 0.55);
+}
+
+/* ---------------------------------------------------------------------
+   PAUSE  (kiri atas)
+   --------------------------------------------------------------------- */
+#pause-btn {
+  top: var(--gp-pad);
+  left: max(18px, calc(env(safe-area-inset-left, 0px) + 12px));
+  width: clamp(50px, calc(var(--gp-h) * 0.085), 68px);
+  height: clamp(50px, calc(var(--gp-h) * 0.085), 68px);
+  border: 3px solid var(--gp-ink);
+  background: linear-gradient(180deg, rgba(44, 18, 72, 0.9) 0%, rgba(14, 6, 28, 0.94) 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 107, 166, 0.55),
+    0 0 0 2px var(--gp-ring),
+    0 4px 0 2px var(--gp-ink),
+    0 0 16px rgba(255, 107, 166, 0.3);
+}
+#pause-btn svg { width: 44%; height: 44%; }
+#pause-btn:hover { transform: translateY(-2px) scale(1.05); box-shadow: inset 0 0 0 2px var(--sakura), 0 0 0 2px var(--gp-ring), 0 6px 0 2px var(--gp-ink), 0 0 22px rgba(255, 107, 166, 0.55); }
+#pause-btn:active { transform: translateY(3px); box-shadow: inset 0 0 0 2px var(--sakura), 0 0 0 2px var(--gp-ring), 0 1px 0 2px var(--gp-ink); }
+
+/* ---------------------------------------------------------------------
+   POSISI
+     judgement + timing : tengah, di bawah receptor
+     banner tier        : gutter kiri
+     combo plate        : kolom kanan, dekat lintasan
+   --------------------------------------------------------------------- */
+#judgement, #timing, #tier-banner, #combo { margin: 0; }
+#judgement, #timing, #tier-banner { left: 50%; }
+#combo { left: var(--gp-rx); }
+
+/* ---- JUDGEMENT: PERFECT / GREAT / GOOD / BAD / MISS (posisi TETAP) ---- */
+#judgement {
+  top: var(--gp-judge-y);
+  width: min(70vw, 360px);
+  text-align: center;
+  white-space: nowrap;
+  font-family: var(--font-impact);
+  font-weight: 900;
+  font-size: var(--gp-judge-fs);
+  line-height: 1;
+  letter-spacing: 0.05em;
+  -webkit-text-stroke: max(3px, 0.14em) var(--gp-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 0.09em 0 var(--gp-ink), 0 0 0.55em currentColor !important;
+}
+
+/* ---- TIMING: EARLY / LATE (tepat di bawah judgement) ---- */
+#timing {
+  top: var(--gp-timing-y);
+  width: min(70vw, 360px);
+  text-align: center;
+  white-space: nowrap;
+  font-family: 'Fredoka', var(--font-game), sans-serif;
+  font-weight: 700;
+  font-size: clamp(10px, calc(var(--gp-h) * 0.028), 16px);
+  letter-spacing: 0.28em;
+  -webkit-text-stroke: 3px var(--gp-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 2px 0 var(--gp-ink) !important;
+}
+
+/* ---- TIER BANNER: COOL! / SUPER! / MANTAP! / ANJIR! (tengah, di bawah judgement + timing) ---- */
+#tier-banner {
+  top: var(--gp-banner-y);
+  width: min(70vw, 360px);
+  text-align: center;
+  rotate: -4deg;
+}
+#tier-banner .tb-title {
+  font-size: clamp(20px, calc(var(--gp-h) * 0.05), 36px);
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  line-height: 1;
+  -webkit-text-stroke: max(3px, 0.14em) var(--gp-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 0.09em 0 var(--gp-ink), 0 0 0.6em currentColor;
+}
+#tier-banner .tb-sub {
+  display: inline-block;
+  margin-top: 0.5em;
+  padding: 0.28em 0.9em;
+  font-family: 'Fredoka', var(--font-game), sans-serif;
+  font-size: clamp(10px, calc(var(--gp-h) * 0.024), 14px);
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: var(--gp-ink);
+  background: var(--paper);
+  border: 2px solid var(--gp-ink);
+  border-radius: 6px;
+  text-shadow: none;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+#tier-banner .tb-sub:empty { display: none; }
+
+/* ---------------------------------------------------------------------
+   COMBO PLATE + METERAN TIER
+   Variabel --m1..--m4 (isi meteran tiap tahap), data-next, dan data-nt
+   diisi oleh ComboMeter.tsx (hanya MEMBACA angka combo, tidak mengubah game).
+   --------------------------------------------------------------------- */
+#combo,
+#combo.tier-1, #combo.tier-2, #combo.tier-3, #combo.tier-4 {
+  --cc: var(--sakura);
+  --mt: rgba(255, 255, 255, 0.14);
+
+  top: var(--gp-combo-y);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: var(--gp-cw);
+  height: var(--gp-combo-h);
+  box-sizing: border-box;
+  padding: 0.42em 0.45em 0.46em;
+  font-size: var(--gp-combo-fs);
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--cc);
+  opacity: 1;
+  border: 3px solid var(--gp-ink);
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(44, 18, 72, 0.88) 0%, rgba(14, 6, 28, 0.94) 100%);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--cc) 60%, transparent),
+    inset 0 6px 0 rgba(255, 255, 255, 0.06),
+    0 0 0 3px var(--gp-ring),
+    0 6px 0 3px var(--gp-ink),
+    0 0 26px color-mix(in srgb, var(--cc) 40%, transparent);
+  text-shadow: none;
+  transition: box-shadow 0.25s, color 0.25s;
+}
+#combo.tier-1 { --cc: var(--sakura); }
+#combo.tier-2 { --cc: var(--sky); }
+#combo.tier-3 { --cc: var(--gold); }
+#combo.tier-4 { --cc: #d65bff; }
+
+/* label "COMBO" = selotip kertas di atas plate */
+#combo .combo-label {
+  order: -1;
+  margin: -1.05em 0 0.3em;
+  padding: 0.3em 1em 0.3em 1.2em;
+  font-family: 'Fredoka', var(--font-game), sans-serif;
+  font-size: var(--gp-label-fs);
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  line-height: 1;
+  color: var(--gp-ink);
+  background: var(--paper);
+  border: 2px solid var(--gp-ink);
+  border-radius: 6px;
+  opacity: 1;
+  transform: rotate(-3deg);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+  text-shadow: none;
+}
+
+/* angka combo */
+#combo .combo-num {
+  position: relative;
+  display: block;
+  min-width: 100%;
+  min-height: 0.98em;              /* tetap setinggi angka walau combo masih kosong */
+  text-align: center;
+  font-family: var(--font-impact);
+  font-weight: 900;
+  line-height: 0.98;
+  color: var(--cc);
+  -webkit-text-stroke: max(3px, 0.07em) var(--gp-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 0.06em 0 var(--gp-ink), 0 0 0.35em color-mix(in srgb, var(--cc) 65%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+#combo.tier-4 .combo-num { animation: gp-glow 1.1s ease-in-out infinite; }
+@keyframes gp-glow {
+  0%, 100% { text-shadow: 0 0.06em 0 var(--gp-ink), 0 0 0.25em color-mix(in srgb, var(--cc) 50%, transparent); }
+  50%      { text-shadow: 0 0.06em 0 var(--gp-ink), 0 0 0.6em var(--cc); }
+}
+
+/* METERAN: 4 segmen = 4 tahap (48 / 100 / 200 / 480).
+   Warna tiap segmen = warna tier yang akan dicapai, jadi kelihatan
+   sebentar lagi combo akan berubah jadi warna apa. */
+#combo::after {
+  content: '';
+  order: 5;
+  display: block;
+  width: 88%;
+  height: 10px;
+  margin-top: 0.5em;
+  border-radius: 99px;
+  background:
+    linear-gradient(90deg, #d65bff var(--m4, 0%), var(--mt) var(--m4, 0%)) 100% 0 / 23.5% 100% no-repeat,
+    linear-gradient(90deg, var(--gold) var(--m3, 0%), var(--mt) var(--m3, 0%)) 66.8% 0 / 23.5% 100% no-repeat,
+    linear-gradient(90deg, var(--sky) var(--m2, 0%), var(--mt) var(--m2, 0%)) 33.4% 0 / 23.5% 100% no-repeat,
+    linear-gradient(90deg, var(--sakura) var(--m1, 0%), var(--mt) var(--m1, 0%)) 0 0 / 23.5% 100% no-repeat;
+  filter: drop-shadow(0 1px 0 var(--gp-ink));
+}
+/* teks: tahap berikutnya */
+#combo::before {
+  content: attr(data-next);
+  order: 6;
+  margin-top: 0.55em;
+  font-family: 'Fredoka', var(--font-game), sans-serif;
+  font-size: var(--gp-next-fs);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--nc, rgba(255, 255, 255, 0.6));
+  -webkit-text-stroke: 2px var(--gp-ink);
+  paint-order: stroke fill;
+}
+#combo[data-nt="1"] { --nc: var(--sakura); }
+#combo[data-nt="2"] { --nc: var(--sky); }
+#combo[data-nt="3"] { --nc: var(--gold); }
+#combo[data-nt="4"], #combo[data-nt="max"] { --nc: #d65bff; }
+
+/* ---- KOTAK KOSONG: tampil selama game berjalan sebelum combo mulai (< 10) ---- */
+body:has(#pause-btn.show) #combo.off {
+  display: flex;
+  --cc: #9a8fb0;
+  opacity: 0.7;
+  border: 3px dashed rgba(253, 251, 247, 0.36);
+  background: linear-gradient(180deg, rgba(30, 12, 50, 0.5) 0%, rgba(10, 4, 20, 0.6) 100%);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.05);
+  animation: none;
+}
+#combo.off .combo-label { opacity: 0.75; }
+#combo.off .combo-num {
+  color: transparent;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+#combo.off .combo-num::before {          /* menimpa angka lama yang masih tersisa */
+  content: '—';
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.28);
+  -webkit-text-stroke: 0;
+}
+
+/* combo putus: sekarang saat MISS kotak langsung dikosongkan (class 'off'),
+   class 'broke' tidak dipakai lagi. Aturan di bawah hanya pengaman supaya
+   kotak tidak pernah memudar sampai hilang. */
+#combo.broke { --cc: #ff5a52; opacity: 1; animation: none !important; }
+#combo.broke .combo-num { animation: gp-break 0.4s ease-out both; }
+#combo.broke .combo-label { font-size: 0; padding: 0.3em 0.9em; }
+#combo.broke .combo-label::after {
+  content: 'COMBO BREAK';
+  font-size: clamp(9px, calc(var(--gp-h) * 0.021), 14px);
+  letter-spacing: 0.2em;
+}
+@keyframes gp-break {
+  0%   { transform: translateX(0); }
+  20%  { transform: translateX(-7px) rotate(-2deg); }
+  45%  { transform: translateX(6px)  rotate(2deg); }
+  70%  { transform: translateX(-3px); }
+  100% { transform: translateX(0); }
+}
+
+/* ---------------------------------------------------------------------
+   LAYAR HAMPIR PERSEGI - gutter terlalu sempit: banner dipusatkan,
+   kolom combo + skor + life menempel di tepi kanan atas.
+   --------------------------------------------------------------------- */
+@media (max-aspect-ratio: 11/10) {
+  :root {
+    --gp-lx: 50vw;
+    --gp-rx: calc(100vw - var(--gp-cw) / 2 - var(--gp-edge));
+    --gp-cw: min(30vw, 200px);
+    --gp-combo-y: calc(var(--gp-h) * 0.2);
+    --gp-combo-fs: clamp(24px, calc(var(--gp-h) * 0.055), 44px);
+  }
+}
+
+/* HP landscape (layar pendek) */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --gp-judge-fs: calc(var(--gp-h) * 0.056);
+    --gp-judge-y: calc(var(--gp-h) * 0.24);
+    --gp-combo-y: calc(var(--gp-h) * 0.2);
+    --gp-life-h: 10px;
+    --gp-track-gap: 14px;
+  }
+  #score, #life { border-width: 2px; }
+  #pause-btn { border-width: 2px; }
+  #combo { border-width: 2px; border-radius: 16px; }
+  #combo::after { height: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #combo.tier-4 .combo-num { animation: none; }
+  #combo.broke .combo-num { animation: none; }
+}

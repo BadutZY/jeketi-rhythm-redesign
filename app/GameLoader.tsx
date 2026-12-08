@@ -13,7 +13,7 @@ declare global {
 function loadScript(name: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const s = document.createElement("script");
-    s.src = `/game-scripts/${name}?v=75`;
+    s.src = `/game-scripts/${name}?v=78`;
     s.async = false;
     s.dataset.jeketi = name;
     s.onload = () => resolve();

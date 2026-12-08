@@ -1,0 +1,264 @@
+/* ==========================================================================
+   MY CARDS — tampilan CLEAN (album kartu)
+   Di-import PALING AKHIR (setelah polish.css, lihat app/layout.tsx) supaya menimpa
+   aturan lama. Hanya mengubah TAMPILAN; semua fitur / struktur / JS tetap.
+
+   Prinsip desain:
+   - Satu aksen warna saja: warna tim yang sedang dibuka (--team, dikirim cards.js).
+   - Permukaan datar & bersih: lembar krem polos, tanpa pita / pin / bingkai ganda / pola titik.
+   - Slot kartu tanpa bingkai: kartunya yang jadi fokus, keterangan tier berupa teks kecil.
+   - Gerak seperlunya: tidak ada animasi yang berputar terus-menerus di halaman album.
+   ========================================================================== */
+
+@property --team { syntax: '<color>'; inherits: true; initial-value: #ff66a3; }
+
+#cards-screen {
+  --team: #ff66a3;
+  --mc-ink: #3a2140;
+  --mc-ink-soft: rgba(58, 33, 64, .58);
+  --mc-line: rgba(58, 33, 64, .09);
+  transition: opacity .26s var(--pl-in), transform .3s var(--pl-in), visibility 0s linear .3s, --team .45s ease;
+}
+#cards-screen { overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+#cards-screen::-webkit-scrollbar { display: none; }
+#cards-screen.is-open {
+  transition: opacity .4s var(--pl-out), transform .55s var(--pl-out), visibility 0s, --team .45s ease;
+}
+/* latar: hanya vinyet lembut yang diam (tanpa lampu sorot berdenyut) */
+#cards-screen::before {
+  content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 120% 60% at 50% 108%, rgba(0, 0, 0, .3), transparent 70%),
+    radial-gradient(ellipse 120% 40% at 50% -12%, rgba(0, 0, 0, .2), transparent 70%);
+  animation: none;
+}
+
+/* ---------------------------------- header --------------------------------- */
+#cards-title-gif {
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .22));
+  animation: none;
+}
+#cards-back-btn { transition: transform .22s var(--pl-spring), filter .2s; }
+#cards-back-btn:hover { transform: translateX(-2px); filter: brightness(1.05); }
+#cards-back-btn:active { transform: scale(.95); }
+
+/* kartu progres: datar, lurus, tanpa selotip */
+.cards-progress {
+  min-width: clamp(92px, 15vh, 128px);
+  padding: 9px 16px 10px;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  transform: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .25);
+}
+.cards-progress::before { display: none; }
+.cards-progress b { color: var(--mc-ink); }
+.cards-progress span { color: var(--mc-ink-soft); font-weight: 600; }
+.cards-progress small { margin-top: 1px; letter-spacing: .06em; text-transform: uppercase; color: var(--mc-ink-soft); font-weight: 600; }
+.cp-bar { height: 6px; margin: 8px 0 2px; border: 0; background: var(--mc-line); }
+.cp-bar u { background: var(--team); transition: width .8s var(--pl-out), background .45s ease; }
+.cards-progress .points-chip {
+  margin-top: 8px;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--mc-line);
+  font-size: clamp(14px, 2.6vh, 19px);
+}
+
+/* ----------------------------------- tab tim ------------------------------- */
+/* Ruang di dalam baris tab: baris ini bisa di-scroll (overflow) sehingga memotong apa pun yang keluar
+   dari kotaknya. Titik notifikasi NEW / COMBINE menonjol ±7px di atas & kanan tab, jadi diberi ruang
+   (margin negatif menjaga posisi tab tetap sama seperti sebelumnya). */
+#cards-tabs {
+  gap: 4px;
+  padding: 14px 14px 0;
+  margin-top: calc(clamp(2px, 1vh, 10px) - 14px);
+}
+.cards-tab {
+  gap: 6px;
+  align-items: center;
+  padding: 8px 13px 9px;
+  border: 0;
+  border-radius: 12px 12px 0 0;
+  background: #e8e2d7;
+  background-image: none;
+  color: var(--mc-ink-soft);
+  box-shadow: none;
+  transform: translateY(2px);
+  transition: transform .22s var(--pl-spring), background-color .2s, color .2s;
+}
+/* titik kecil berwarna tim sebagai penanda (menggantikan latar tab berwarna-warni) */
+.cards-tab::before {
+  content: '';
+  flex: none;
+  width: .5em; height: .5em;
+  border-radius: 50%;
+  background: var(--tc);
+}
+.cards-tab small { font-weight: 600; opacity: .75; }
+.cards-tab:not(.on):hover { transform: translateY(0); filter: none; background: #f1ece3; color: var(--mc-ink); }
+.cards-tab:not(.on):active { transform: translateY(2px); }
+.cards-tab.on,
+.cards-tab-special.on {
+  background: var(--paper);
+  color: var(--mc-ink);
+  padding-bottom: 11px;
+  transform: translateY(1px);
+  box-shadow: inset 0 3px 0 var(--tc);
+}
+.cards-tab-special { background-image: none; padding-bottom: 9px; }
+.cards-tab.complete small { color: #c98a00; opacity: 1; }
+
+/* ------------------------------ lembar album ------------------------------- */
+#cards-sheet {
+  border: 0;
+  border-radius: 12px;
+  background: var(--paper);
+  background-image: none;
+  box-shadow: inset 0 3px 0 var(--team), 0 12px 32px rgba(0, 0, 0, .32);
+  transition: box-shadow .45s ease;
+}
+#cards-sheet::before { display: none; }
+#cards-sheet .pin { display: none; }
+
+/* ------------------------------- chip anggota ------------------------------ */
+#cards-members {
+  /* semua nama member terlihat: chip turun ke baris baru, tidak ada lagi yang tertutup / harus digeser */
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  gap: 12px 6px;
+  /* lebar 0 + min-width 100%: jumlah chip tidak melebarkan lembar album */
+  width: 0;
+  min-width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  overflow: visible;
+  margin: 0 auto clamp(10px, 2vh, 18px);
+  /* atas diberi ruang untuk titik notifikasi chip (menonjol keluar) */
+  padding: 14px 4px clamp(8px, 1.6vh, 12px);
+  margin-top: -10px;
+  border-bottom: 1px solid var(--mc-line);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.cards-chip {
+  padding: 7px 15px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mc-line);
+  color: var(--mc-ink-soft);
+  box-shadow: none;
+  transition: background .2s, color .2s, transform .22s var(--pl-spring);
+}
+.cards-chip small { opacity: .75; }
+.cards-chip:not(.on):hover { transform: none; box-shadow: none; background: color-mix(in srgb, var(--tc) 16%, #fff); color: var(--mc-ink); }
+.cards-chip:not(.on):active { transform: scale(.97); }
+.cards-chip.on {
+  background: var(--tc);
+  color: #fff;
+  text-shadow: none;
+  box-shadow: none;
+  transform: none;
+}
+.cards-chip.complete:not(.on) { background: #fff3c4; color: #7a5600; }
+.cc-pips { display: none; }
+
+/* --------------------------------- slot kartu ------------------------------ */
+#cards-row { gap: var(--gap); }
+/* Tab Trainee / Other: grid ini bisa di-scroll, jadi beri ruang agar huruf tier, NEW, dan hati
+   di sudut kartu tidak terpotong tepi kotak scroll. */
+#cards-row.grid { padding: calc(var(--cw) * .16) calc(var(--cw) * .16) calc(var(--cw) * .1); }
+#cards-row .slot,
+#cards-row .slot[data-tier],
+#cards-row .slot.empty,
+#cards-row .slot.empty[data-tier] {
+  padding: 0;
+  gap: calc(var(--cw) * .11);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+#cards-row .slot:not(.empty) { transition: transform .28s var(--pl-spring); }
+#cards-row .slot:not(.empty):hover { transform: translateY(-4px); box-shadow: none; border-color: transparent; }
+#cards-row .slot:not(.empty):active { transform: translateY(-1px) scale(.99); }
+
+/* keterangan tier: teks polos + titik kecil berwarna tier */
+#cards-row .slot .cap {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: center;
+  line-height: 1.2;
+  color: var(--mc-ink);
+}
+#cards-row .slot[data-tier] .cap::before {
+  content: '';
+  display: inline-block;
+  width: .55em; height: .55em;
+  margin-right: .45em;
+  border-radius: 50%;
+  background: var(--sl);
+  vertical-align: .08em;
+}
+#cards-row .slot.empty .cap { background: none; border: 0; opacity: .5; }
+#cards-row .slot .cap small { margin-top: 3px; color: var(--mc-ink-soft); font-weight: 600; opacity: 1; }
+
+/* animasi "dibagikan": lembut, cukup naik sedikit & muncul */
+.deal .slot { animation: mc-deal .45s var(--pl-out) backwards; animation-delay: calc(var(--i) * 60ms); }
+.deal .slot .cap { animation: none; }
+@keyframes mc-deal { from { opacity: 0; transform: translateY(22px) scale(.97); } }
+
+/* ----------- kartu di album: efek meriah dikurangi (tampilan viewer tetap penuh) ----------- */
+#cards-row .tc-face { box-shadow: 0 .3em .7em rgba(0, 0, 0, .26), inset 0 0 0 1px rgba(255, 255, 255, .55), inset 0 0 0 .22em var(--rim, transparent); }
+#cards-row .t-b .tc-glow { opacity: .12; }
+#cards-row .t-a .tc-glow { opacity: .2; }
+#cards-row .t-s .tc-glow,
+#cards-row .t-ss .tc-glow { opacity: .32; animation: none; }
+#cards-row .tcard:not(:hover) .tc-sweep { animation: none; }
+#cards-row .t-ss .tc-face { animation: none; }
+#cards-row .t-ss .tc-foil { animation: none; opacity: .3; }
+#cards-row .sp { display: none; }
+#cards-row .tc-heart { animation: none; }
+#cards-row .tc-new,
+#cards-row .tc-up { animation: none; }
+#cards-row .tc-new { transform: rotate(6deg); }
+#cards-row .tcard.locked { filter: grayscale(.9) brightness(.78); opacity: .72; }
+#cards-row .tcard.ghost { opacity: .6; }
+
+/* ----------------------------------- legenda -------------------------------- */
+#cards-legend {
+  gap: 6px 22px;
+  margin-top: clamp(10px, 2vh, 18px);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  color: rgba(255, 255, 255, .78);
+  font-weight: 500;
+}
+.cl-item b { padding: 3px 9px; background: rgba(255, 255, 255, .16); color: #fff; font-size: .9em; box-shadow: none; }
+.cl-ladder { display: none; }
+
+/* ------------------------------ animasi masuk ------------------------------- */
+.cs-enter #cards-sheet::before,
+.cs-enter #cards-sheet .pin { animation: none; }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .cards-tab { padding: 5px 11px 6px; }
+  .cards-tab.on { padding-bottom: 8px; }
+  .cards-progress { min-width: 0; padding: 6px 12px 7px; border-radius: 12px; }
+  .cards-progress small { display: none; }
+  .cp-bar { margin: 5px 0 0; }
+  .cards-progress .points-chip { margin-top: 5px; padding-top: 5px; }
+  #cards-members { padding-top: 12px; padding-bottom: 6px; margin-top: -8px; margin-bottom: 8px; }
+  .cards-chip { padding: 5px 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #cards-screen::before, #cards-title-gif, .deal .slot { animation: none !important; }
+}

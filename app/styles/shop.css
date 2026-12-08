@@ -197,13 +197,60 @@ body.squad-on #menu-screen { box-sizing: border-box; padding-bottom: var(--sq-h,
 .tc-up { position: absolute; z-index: 5; left: 50%; bottom: -.6em; transform: translateX(-50%); padding: .35em .7em; border-radius: 1em; background: #2f9e6a; color: #fff; border: .15em solid #fff; font: 800 .8em/1 var(--font-impact); white-space: nowrap; pointer-events: none; animation: new-bob 1.2s ease-in-out infinite; box-shadow: 0 .2em .5em rgba(0,0,0,.5); }
 @media (orientation: landscape) and (max-height: 500px) { .cv-actions { gap: 4px; } .cv-btn { min-height: 32px; padding: 0 10px; font-size: 12px; } #card-viewer { --cw: min(30vw, calc((100dvh - 150px) * .75), 360px); } }
 
-.cmb { position: fixed; inset: 0; z-index: 1100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: radial-gradient(ellipse at 50% 45%, rgba(70,22,80,.85), rgba(5,2,10,.96)); animation: fade-in .2s ease-out; --cw: min(30vw, calc((100dvh - 120px) * .75), 240px); }
-.cmb.out { opacity: 0; transition: opacity .26s; pointer-events: none; }
-.cmb-flash { position: absolute; inset: 0; background: radial-gradient(circle, #fff, rgba(255,255,255,.4) 40%, transparent 72%); opacity: 0; pointer-events: none; }
-.cmb-row { position: relative; display: flex; align-items: center; justify-content: center; gap: 0; height: calc(var(--cw) * 1.34); }
-.cmb-a, .cmb-b { will-change: transform; }
-.cmb-title { font: 900 clamp(26px, 8dvh, 48px)/1 var(--font-impact); color: var(--gold); text-shadow: 3px 3px 0 rgba(0,0,0,.7), 0 0 16px currentColor; min-height: 1em; }
-.cmb.hit .cmb-title { animation: stamp-in .45s cubic-bezier(.3,1.8,.5,1) both; }
+/* =====================================================================
+   COMBINE ANIMATION v2  (dipakai oleh playCombine di legacy/cards.js)
+   Semua gerak kartu / partikel digerakkan JS (satu rAF) -> CSS hanya layout.
+   ===================================================================== */
+.cmb { position: fixed; inset: 0; z-index: 1100; overflow: hidden; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; --ca: #ffd23f; }
+.cmb-bg { position: absolute; inset: 0; z-index: 0; opacity: 0; will-change: opacity; background: radial-gradient(ellipse at 50% 45%, rgba(70, 22, 80, .96), rgba(5, 2, 10, .99)); }
+.cmb-tint { position: absolute; inset: 0; opacity: 0; will-change: opacity; background: radial-gradient(circle at var(--cx, 50%) var(--cy, 45%), color-mix(in srgb, var(--ca) 42%, transparent), transparent 58%); }
+.cmb-rays {
+  position: absolute; left: 0; top: 0; z-index: 1;
+  width: 70vmax; height: 70vmax;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--ca) 50%, transparent) 0 7deg, transparent 7deg 18deg);
+  -webkit-mask-image: radial-gradient(closest-side, #000 8%, transparent 70%); mask-image: radial-gradient(closest-side, #000 8%, transparent 70%);
+  opacity: 0; pointer-events: none; will-change: transform, opacity;
+}
+.cmb-core {
+  position: absolute; left: 0; top: 0; z-index: 1;
+  aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(closest-side, #fff 0%, var(--ca) 40%, transparent 72%);
+  opacity: 0; pointer-events: none; will-change: transform, opacity;
+}
+.cmb-row { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.cmb-c { position: absolute; left: 0; top: 0; transform-origin: 50% 50%; will-change: transform, opacity; }
+.cmb-c::before {
+  content: ''; position: absolute; inset: 3%; z-index: -1; border-radius: 8%; opacity: .5;
+  box-shadow: 0 0 calc(var(--cw) * .22) calc(var(--cw) * .02) var(--ca);
+}
+.cmb-pillar {
+  position: absolute; left: 0; top: 0; bottom: 0; z-index: 3;
+  background: linear-gradient(90deg, transparent, #fff 30%, var(--ca) 50%, #fff 70%, transparent);
+  opacity: 0; pointer-events: none; will-change: transform, opacity;
+}
+.cmb-fx { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; pointer-events: none; }
+.cmb-flash {
+  position: absolute; inset: 0; z-index: 6; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle at var(--cx, 50%) var(--cy, 45%), #fff, rgba(255, 255, 255, .45) 38%, transparent 72%);
+}
+
+/* viewer: UI (judul / info / tombol) turun-naik halus saat combine, tanpa mengubah layout kartu */
+#card-viewer .cv-stage > .cv-info,
+#card-viewer .cv-stage > .cv-actions,
+#card-viewer .cv-stage > .cv-hint { transition: opacity .38s ease-out, translate .55s cubic-bezier(.2, .9, .3, 1.15); }
+#card-viewer .cv-stage > .cv-info { transition-delay: .04s; }
+#card-viewer .cv-stage > .cv-actions { transition-delay: .12s; }
+#card-viewer .cv-stage > .cv-hint { transition-delay: .2s; }
+#card-viewer .cv-stage.cmb-fade > .cv-title,
+#card-viewer .cv-stage.cmb-fade > .cv-info,
+#card-viewer .cv-stage.cmb-fade > .cv-actions,
+#card-viewer .cv-stage.cmb-fade > .cv-hint { opacity: 0 !important; translate: 0 6px; transition: opacity .22s ease-out, translate .22s ease-out; transition-delay: 0s; pointer-events: none; }
+#card-viewer .cv-stage.cmb-hold > .cv-title,
+#card-viewer .cv-stage.cmb-hold > .cv-info,
+#card-viewer .cv-stage.cmb-hold > .cv-actions,
+#card-viewer .cv-stage.cmb-hold > .cv-hint { opacity: 0 !important; translate: 0 18px; transition: none; pointer-events: none; }
+#card-viewer .cv-stage.cmb-pop .cv-ladder i.cur { animation: cmb-ladder .8s cubic-bezier(.2, 1.5, .4, 1) .2s both; }
+@keyframes cmb-ladder { 0% { transform: scale(.4); } 55% { transform: scale(1.55); } 100% { transform: scale(1.16); } }
 
 .oshi-pick {
   --tc: #ff66a3;
@@ -288,38 +335,6 @@ body.squad-on #menu-screen { box-sizing: border-box; padding-bottom: var(--sq-h,
 .oc-btns { display: flex; gap: 16px; justify-content: center; margin-top: clamp(14px, 3.4dvh, 26px); }
 .oc-btns .sh-btn { flex: 1; max-width: 240px; min-height: clamp(52px, 11dvh, 72px); font-size: clamp(20px, 5.4dvh, 30px); border-radius: 34px; }
 
-.cmb { overflow: hidden; }
-.cmb-row { position: relative; display: block; width: 100%; height: calc(var(--cw) * 1.5); }
-.cmb-c { position: absolute; left: 50%; top: 50%; width: var(--cw); margin: calc(var(--cw) * -.667) 0 0 calc(var(--cw) * -.5); will-change: transform; }
-.cmb-rays {
-  position: absolute; left: var(--cx, 50%); top: var(--cy, 45%);
-  width: 70vmax; height: 70vmax; margin: -35vmax 0 0 -35vmax;
-  background: repeating-conic-gradient(color-mix(in srgb, var(--ca) 50%, transparent) 0 7deg, transparent 7deg 18deg);
-  -webkit-mask-image: radial-gradient(closest-side, #000 8%, transparent 70%); mask-image: radial-gradient(closest-side, #000 8%, transparent 70%);
-  opacity: 0; pointer-events: none; will-change: transform, opacity;
-}
-.cmb-core {
-  position: absolute; left: var(--cx, 50%); top: var(--cy, 45%);
-  width: calc(var(--cw) * 1.6); aspect-ratio: 1; border-radius: 50%;
-  background: radial-gradient(closest-side, #fff 0%, var(--ca) 40%, transparent 72%);
-  opacity: 0; transform: translate(-50%, -50%) scale(.2); pointer-events: none; will-change: transform, opacity;
-}
-.cmb-pillar {
-  position: absolute; top: 0; bottom: 0; left: var(--cx, 50%);
-  width: calc(var(--cw) * .9); margin-left: calc(var(--cw) * -.45);
-  background: linear-gradient(90deg, transparent, #fff 30%, var(--ca) 50%, #fff 70%, transparent);
-  opacity: 0; transform: scaleX(0); pointer-events: none;
-}
-.cmb-flash { z-index: 5; }
-.cmb-title { position: relative; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.cmb-title small { font: 700 clamp(12px, 3dvh, 20px)/1 'Fredoka', sans-serif; letter-spacing: .2em; text-transform: uppercase; color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .6); }
-.cmb.hit .cmb-title { animation: cmb-slam .5s cubic-bezier(.2, 1.9, .4, 1) both; color: var(--ca); }
-@keyframes cmb-slam { from { transform: scale(3.6) rotate(-10deg); opacity: 0; } 55% { opacity: 1; } to { transform: scale(1) rotate(0); opacity: 1; } }
-.cmb.t3 .cmb-title > span, .cmb.t4 .cmb-title > span { font-size: clamp(34px, 11dvh, 70px); }
-.cmb-fx { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
-.cmb-fx i { position: absolute; will-change: transform, opacity; }
-.cmb-fx i:not(.cmb-ring) { border-radius: 50%; }
-.cmb-ring { width: calc(var(--cw) * 1.2); aspect-ratio: 1; border: 6px solid #fff; border-radius: 50%; box-shadow: 0 0 24px currentColor, inset 0 0 24px rgba(255, 255, 255, .4); }
 
 #squad-bar .tcard.flat { perspective: none; }
 #squad-bar .tcard.flat .tc-tilt,

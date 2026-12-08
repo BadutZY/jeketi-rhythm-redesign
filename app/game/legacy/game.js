@@ -115,32 +115,92 @@ document.body.appendChild(pauseBtn);
 
 const pauseOverlay = document.createElement('div');
 pauseOverlay.id = 'pause-overlay';
+pauseOverlay.setAttribute('role', 'dialog');
+pauseOverlay.setAttribute('aria-modal', 'true');
+pauseOverlay.setAttribute('aria-labelledby', 'ps-label');
 pauseOverlay.innerHTML = `
-  <div class="pause-card">
-    <div class="tape-top"></div>
-    <div class="pause-title">PAUSED</div>
-    <div class="pause-buttons">
-      <button id="btn-resume" class="pause-btn-text pb-resume">RESUME</button>
-      <div class="pause-row">
-        <button id="btn-restart" class="pause-btn-text pb-restart">RESTART</button>
-        <button id="btn-quit" class="pause-btn-text pb-exit">EXIT</button>
+  <div class="ps-backdrop"></div>
+  <div class="ps-card">
+    <div class="ps-tape" aria-hidden="true"></div>
+    <div class="ps-head">
+      <div class="ps-cover" id="ps-cover"></div>
+      <div class="ps-meta">
+        <div class="ps-kicker">${Icon.svg('pause')}<span id="ps-label">PAUSED</span></div>
+        <div class="ps-song" id="ps-song"></div>
+        <div class="ps-artist" id="ps-artist"></div>
       </div>
     </div>
+    <div class="ps-progress">
+      <span class="ps-time" id="ps-now">0:00</span>
+      <div class="ps-track"><i class="ps-fill" id="ps-fill"></i><b class="ps-knob" id="ps-knob"></b></div>
+      <span class="ps-time ps-time-r" id="ps-total">0:00</span>
+    </div>
+    <div class="ps-stats">
+      <div class="ps-stat"><span class="ps-stat-l">Score</span><span class="ps-stat-v" id="ps-score">0</span></div>
+      <div class="ps-stat"><span class="ps-stat-l">Combo</span><span class="ps-stat-v ps-c-combo" id="ps-combo">0</span></div>
+      <div class="ps-stat"><span class="ps-stat-l">Accuracy</span><span class="ps-stat-v ps-c-acc" id="ps-acc">–</span></div>
+    </div>
+    <div class="ps-actions">
+      <button type="button" id="btn-resume" class="ps-btn ps-resume">${Icon.svg('play')}<span>RESUME</span></button>
+      <div class="ps-row">
+        <button type="button" id="btn-restart" class="ps-btn ps-restart">${Icon.svg('refresh')}<span>RESTART</span></button>
+        <button type="button" id="btn-quit" class="ps-btn ps-exit">${Icon.svg('arrow', 'ic-flip')}<span>EXIT</span></button>
+      </div>
+    </div>
+    <div class="ps-hint">Press Esc to resume</div>
   </div>
 `;
 document.body.appendChild(pauseOverlay);
 const btnResume = document.getElementById('btn-resume');
 const btnQuit = document.getElementById('btn-quit');
 const btnRestart = document.getElementById('btn-restart');
+const psCard = pauseOverlay.querySelector('.ps-card');
+const psBackdrop = pauseOverlay.querySelector('.ps-backdrop');
+const psCoverEl = document.getElementById('ps-cover');
+const psSongEl = document.getElementById('ps-song');
+const psArtistEl = document.getElementById('ps-artist');
+const psNowEl = document.getElementById('ps-now');
+const psTotalEl = document.getElementById('ps-total');
+const psFillEl = document.getElementById('ps-fill');
+const psKnobEl = document.getElementById('ps-knob');
+const psScoreEl = document.getElementById('ps-score');
+const psComboEl = document.getElementById('ps-combo');
+const psAccEl = document.getElementById('ps-acc');
+const psAnims = [];
+let psClosing = false, psTimer = 0, psFromRect = null;
 
 const gameOver = document.createElement('div');
 gameOver.id = 'game-over';
+// Hati pecah: dua belahan (dipotong zig-zag) + garis retak. Bentuk hati sama dengan Icon 'heart'.
+const GO_HEART_D = 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z';
+const goHalfSvg = (side) => {
+  const pts = side === 'l'
+    ? '0,0 12,0 13.4,6 10.6,9.2 13.6,12.4 11.2,15.6 12.6,18.4 12,24 0,24'
+    : '12,0 24,0 24,24 12,24 12.6,18.4 11.2,15.6 13.6,12.4 10.6,9.2 13.4,6';
+  return '<svg class="go-half ' + side + '" viewBox="0 0 24 24" aria-hidden="true"><defs>' +
+    '<clipPath id="go-clip-' + side + '"><polygon points="' + pts + '"/></clipPath>' +
+    '<linearGradient id="go-hg-' + side + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a9c"/><stop offset=".55" stop-color="#ff3d6a"/><stop offset="1" stop-color="#b3122f"/></linearGradient>' +
+    '</defs><path d="' + GO_HEART_D + '" fill="url(#go-hg-' + side + ')" clip-path="url(#go-clip-' + side + ')"/></svg>';
+};
 gameOver.innerHTML = `
+  <div class="go-veil"></div>
+  <div class="go-vig"></div>
+  <div class="go-fx" aria-hidden="true">
+    <div class="go-ring"></div>
+    <div class="go-heart">
+      ${goHalfSvg('l')}${goHalfSvg('r')}
+      <svg class="go-crack" viewBox="0 0 24 24"><polyline points="12,4.6 13.4,6 10.6,9.2 13.6,12.4 11.2,15.6 12.6,18.4 12,21.2"/></svg>
+    </div>
+    <div class="go-shards"></div>
+  </div>
   <div class="gameover-card">
     <div class="tape-top"></div>
-    <div class="gameover-cover" id="go-cover"></div>
+    <div class="go-cover-wrap">
+      <div class="gameover-cover" id="go-cover"></div>
+      <div class="go-stamp">FAILED</div>
+    </div>
     <div class="gameover-song" id="go-song"></div>
-    <div class="gameover-title"><img src="images/game-over.gif" class="title-img" alt="GAME OVER"></div>
+    <div class="gameover-title"><div class="go-title-glow"></div><img src="images/game-over.gif" class="title-img" alt="GAME OVER"></div>
     <div class="gameover-stats">
       <div class="gameover-stat">
         <div class="results-label">Score</div>
@@ -150,6 +210,10 @@ gameOver.innerHTML = `
         <div class="results-label">Most Combo</div>
         <div class="gameover-value combo-value" id="go-combo">0</div>
       </div>
+    </div>
+    <div class="go-progress" id="go-progress" hidden>
+      <div class="go-prog-head"><span class="results-label">Song Progress</span><b id="go-prog-pct">0%</b></div>
+      <div class="go-prog-bar"><i class="go-prog-fill" id="go-prog-fill"></i><u class="go-prog-mark" id="go-prog-mark"></u></div>
     </div>
     <div class="gameover-buttons">
       <button id="btn-go-play-again" class="gif-btn"><img src="images/play-again.gif" class="btn-gif" alt="Play Again"></button>
@@ -164,6 +228,26 @@ const goSongEl = document.getElementById('go-song');
 const goCoverEl = document.getElementById('go-cover');
 const btnGoPlayAgain = document.getElementById('btn-go-play-again');
 const btnGoBack = document.getElementById('btn-go-back');
+const goCard = gameOver.querySelector('.gameover-card');
+const goVeil = gameOver.querySelector('.go-veil');
+const goVig = gameOver.querySelector('.go-vig');
+const goHeart = gameOver.querySelector('.go-heart');
+const goHalfL = gameOver.querySelector('.go-half.l');
+const goHalfR = gameOver.querySelector('.go-half.r');
+const goCrack = gameOver.querySelector('.go-crack');
+const goRing = gameOver.querySelector('.go-ring');
+const goShards = gameOver.querySelector('.go-shards');
+const goCoverWrap = gameOver.querySelector('.go-cover-wrap');
+const goStamp = gameOver.querySelector('.go-stamp');
+const goTitle = gameOver.querySelector('.gameover-title');
+const goTitleGlow = gameOver.querySelector('.go-title-glow');
+const goStatEls = Array.from(gameOver.querySelectorAll('.gameover-stat'));
+const goProgress = document.getElementById('go-progress');
+const goProgFill = document.getElementById('go-prog-fill');
+const goProgMark = document.getElementById('go-prog-mark');
+const goProgPct = document.getElementById('go-prog-pct');
+const goBtnEls = Array.from(gameOver.querySelectorAll('.gameover-buttons .gif-btn'));
+const goAnims = [];
 
 const SPEED_MIN = 0, SPEED_MAX = 10, SPEED_STEP = 0.5, SPEED_DEFAULT = 4;
 const SPEED_RESET_VER = 1;
@@ -273,7 +357,7 @@ function buzz(ms) {
   navigator.vibrate(ms);
 }
 const OPT_KEY = 'jeketi.options';
-const OPT = { music: 1, sfx: 1, vib: true, gfx: GFX_DEFAULT, speed: SPEED_DEFAULT, extra: 0, keys: DEFAULT_KEYS.slice() };
+const OPT = { music: 1, sfx: 1, vib: true, gfx: GFX_DEFAULT, speed: SPEED_DEFAULT, extra: 0, skipPack: false, keys: DEFAULT_KEYS.slice() };
 const EXTRA_MAX = 10, EXTRA_STEP = 0.5;
 function effSpeed() { return OPT.speed + (OPT.speed >= SPEED_MAX ? OPT.extra : 0); }
 try {
@@ -281,6 +365,7 @@ try {
   if (typeof o.music === 'number') OPT.music = Math.max(0, Math.min(1, o.music));
   if (typeof o.sfx === 'number') OPT.sfx = Math.max(0, Math.min(1, o.sfx));
   if (typeof o.vib === 'boolean') OPT.vib = o.vib;
+  if (typeof o.skipPack === 'boolean') OPT.skipPack = o.skipPack;
   if (Array.isArray(o.keys) && o.keys.length === 4 && o.keys.every((k) => typeof k === 'string' && k && RESERVED_KEYS.indexOf(k) < 0) && new Set(o.keys).size === 4) OPT.keys = o.keys.slice();
   if (o.gfxReset === GFX_RESET_VER && typeof o.gfx === 'boolean') OPT.gfx = o.gfx;
   if (typeof o.extra === 'number' && isFinite(o.extra)) OPT.extra = Math.max(0, Math.min(EXTRA_MAX, Math.round(o.extra / EXTRA_STEP) * EXTRA_STEP));
@@ -543,8 +628,8 @@ function hideAllOverlays() {
   try { exitHighScoreView(); } catch (e) {  }
   optionEl.classList.remove('show');
   results.classList.remove('show');
-  gameOver.classList.remove('show');
-  pauseOverlay.classList.remove('show');
+  hideGameOverScreen();
+  hidePauseOverlay();
   pauseBtn.classList.remove('show');
   setHudVisible(false);
   hideTransientHud();
@@ -1347,8 +1432,12 @@ function animateNumber(el, target, duration = 1000, fmt) {
 
 const results = document.createElement('div');
 results.id = 'results';
+results.setAttribute('role', 'dialog');
+results.setAttribute('aria-modal', 'true');
 results.innerHTML = `
   <div class="hs-backdrop"></div>
+  <div class="fin-stage fin-only" aria-hidden="true"><div class="fin-rays"></div><div class="fin-glow"></div></div>
+  <div class="fin-confetti fin-only" aria-hidden="true"></div>
   <div class="results-card">
     <div class="hs-panel"></div>
     <button type="button" class="hs-close" aria-label="Close high score">${Icon.svg('close')}</button>
@@ -1356,13 +1445,14 @@ results.innerHTML = `
     <div class="tape-top"></div>
     <div class="results-layout">
       <div class="results-left">
-        <div class="record-badge" id="final-record">NEW RECORD!</div>
+        <div class="record-badge" id="final-record">${Icon.svg('crown')}<span>NEW RECORD!</span></div>
         <div class="rl-mid">
           <div class="rl-cover-wrap">
             <div class="results-cover" id="final-cover"></div>
             <div class="grade-stamp" id="final-grade"></div>
           </div>
           <div class="results-song" id="final-song"></div>
+          <div class="results-artist fin-only" id="final-artist"></div>
           <div class="rl-grade-row">
             <div class="rl-center" id="final-center"></div>
             <div class="rl-points" id="final-points"></div>
@@ -1373,18 +1463,23 @@ results.innerHTML = `
         <div class="results-title"><img src="images/finish.gif" class="title-img" alt="FINISH!"></div>
         <div class="results-banner" id="final-banner"></div>
         <div class="results-stats">
-          <div class="results-stat">
+          <div class="results-stat rs-score">
             <div class="results-label">Total Score</div>
             <div class="results-value" id="final-score">0</div>
           </div>
-          <div class="results-stat">
+          <div class="results-stat rs-combo">
             <div class="results-label">Max Combo</div>
             <div class="results-value combo-value" id="final-combo">0</div>
+            <div class="fin-meter fin-meter-combo fin-only"><i id="final-combo-bar"></i></div>
           </div>
-          <div class="results-stat">
+          <div class="results-stat rs-acc">
             <div class="results-label">Accuracy</div>
             <div class="results-value acc-value" id="final-acc">0%</div>
+            <div class="fin-meter fin-only"><i id="final-acc-bar"></i></div>
           </div>
+        </div>
+        <div class="judge-bar fin-only" id="judge-bar">
+          <i class="jb jb-perfect"></i><i class="jb jb-great"></i><i class="jb jb-good"></i><i class="jb jb-bad"></i><i class="jb jb-miss"></i>
         </div>
         <div class="judge-counts">
           <div class="judge-cell jc-perfect"><div class="judge-name">Perfect</div><div class="judge-num" id="jc-perfect">0</div></div>
@@ -1394,8 +1489,8 @@ results.innerHTML = `
           <div class="judge-cell jc-miss"><div class="judge-name">Miss</div><div class="judge-num" id="jc-miss">0</div></div>
         </div>
         <div class="results-buttons">
-          <button id="btn-play-again" class="gif-btn"><img src="images/play-again.gif" class="btn-gif" alt="Play Again"></button>
-          <button id="btn-back" class="gif-btn"><img src="images/exit.gif" class="btn-gif" alt="Exit"></button>
+          <button type="button" id="btn-play-again" class="fin-btn fin-again">${Icon.svg('refresh')}<span>PLAY AGAIN</span></button>
+          <button type="button" id="btn-back" class="fin-btn fin-exit">${Icon.svg('arrow', 'ic-flip')}<span>EXIT</span></button>
         </div>
         <div class="hs-actions">
           <button type="button" class="hs-done">${Icon.svg('close')}<span>CLOSE</span></button>
@@ -1432,6 +1527,16 @@ const judgeNumEls = {
 };
 const btnPlayAgain = document.getElementById('btn-play-again');
 const btnBack = document.getElementById('btn-back');
+const finStage = results.querySelector('.fin-stage');
+const finConfetti = results.querySelector('.fin-confetti');
+const finArtistEl = document.getElementById('final-artist');
+const finAccBarEl = document.getElementById('final-acc-bar');
+const finComboBarEl = document.getElementById('final-combo-bar');
+const finJudgeBarEl = document.getElementById('judge-bar');
+const FIN_JUDGE_KEYS = ['PERFECT', 'GREAT', 'GOOD', 'BAD', 'MISS'];
+const FIN_CONFETTI_COLORS = ['#ff66a3', '#ffcc33', '#5dbcf2', '#3cb54a', '#ffffff', '#c39bff'];
+const finAnims = [];
+let finClosing = false, finTimer = 0;
 
 let resultTimers = [];
 function clearResultTimers() {
@@ -1463,8 +1568,155 @@ function setCoverImage(el, song) {
 
 function hideResults() {
   clearResultTimers();
+  finReset();
   try { exitHighScoreView(); } catch (e) {  }
   results.classList.remove('show');
+}
+
+/* ------------------------------ FINISH SCREEN ------------------------------
+   Satu alur animasi yang nyambung:
+   panggung (sinar) muncul -> kartu naik -> cover "jatuh" seperti polaroid ->
+   judul FINISH memantul -> statistik berurutan + angka menghitung ->
+   bar akurasi & distribusi judgement mengisi -> stempel grade + gelombang + confetti ->
+   banner FC/AP -> NEW RECORD. Keluar: kartu turun & memudar, lalu aksi dijalankan. */
+function finReset() {
+  clearTimeout(finTimer); finTimer = 0;
+  finClosing = false;
+  mdlCancel(finAnims);
+  results.classList.remove('fin-out');
+  if (finConfetti) finConfetti.textContent = '';
+  results.querySelectorAll('.fin-ring').forEach(el => el.remove());
+}
+
+function finPieces() {
+  const q = (sel) => Array.from(results.querySelectorAll(sel));
+  return {
+    card: results.querySelector('.results-card'),
+    title: results.querySelector('.results-right .results-title'),
+    left: [].concat(q('.results-left .results-song'), q('.results-left .results-artist')),
+    stats: q('.results-stats .results-stat'),
+    judges: [].concat(q('.results-right .judge-bar'), q('.results-right .judge-counts')),
+    buttons: q('.results-buttons .fin-btn'),
+  };
+}
+
+function playFinishIn() {
+  const L = finAnims;
+  mdlCancel(L);
+  if (mdlReduced()) {
+    mdlAnimate(L, results, [{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' });
+    return;
+  }
+  const p = finPieces();
+  const countEase = 'cubic-bezier(.33, 1, .68, 1)'; // sama dengan easing animateNumber (ease-out cubic)
+  mdlAnimate(L, results, [{ opacity: 0 }, { opacity: 1 }], { duration: 340, easing: 'ease-out' });
+  mdlAnimate(L, finStage, [
+    { opacity: 0, transform: 'scale(.72)' },
+    { opacity: 1, transform: 'scale(1)' },
+  ], { duration: 1200, easing: mdlEaseOut, fill: 'backwards' });
+  mdlAnimate(L, p.card, [
+    { opacity: 0, transform: 'translateY(56px) scale(.92)' },
+    { opacity: 1, transform: 'translateY(0) scale(1)' },
+  ], { duration: 720, delay: 60, easing: mdlEaseOut, fill: 'backwards' });
+  mdlAnimate(L, finalCoverEl, [
+    { opacity: 0, transform: 'translateY(-44px) rotate(-14deg) scale(1.14)' },
+    { opacity: 1, transform: 'translateY(0) rotate(-3deg) scale(1)' },
+  ], { duration: 780, delay: 200, easing: 'cubic-bezier(.2, 1.25, .4, 1)', fill: 'backwards' });
+  if (p.title) mdlAnimate(L, p.title, [
+    { opacity: 0, transform: 'scale(.55) rotate(-5deg)' },
+    { opacity: 1, transform: 'scale(1.06) rotate(1deg)', offset: 0.62 },
+    { opacity: 1, transform: 'scale(1) rotate(0deg)' },
+  ], { duration: 660, delay: 230, easing: mdlEaseOut, fill: 'backwards' });
+  mdlStagger(L, p.left, 380, 70);
+  mdlStagger(L, p.stats, 330, 80);
+  mdlStagger(L, p.judges, 520, 70);
+  mdlStagger(L, p.buttons, 700, 80);
+  // Bar akurasi mengisi bersamaan dengan angka akurasi yang menghitung (mulai 400 ms).
+  [finComboBarEl, finAccBarEl].forEach(bar => mdlAnimate(L, bar, [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
+    { duration: 900, delay: 400, easing: countEase, fill: 'backwards' }));
+  if (finJudgeBarEl && !finJudgeBarEl.hidden) {
+    mdlAnimate(L, finJudgeBarEl, [
+      { clipPath: 'inset(0 100% 0 0 round 999px)' },
+      { clipPath: 'inset(0 0% 0 0 round 999px)' },
+    ], { duration: 900, delay: 560, easing: countEase, fill: 'backwards' });
+  }
+}
+
+// Gelombang saat stempel grade "mendarat", plus confetti untuk hasil bagus.
+function finStampImpact(grade, celebrate) {
+  if (mdlReduced() || !results.classList.contains('show') || finClosing) return;
+  const wrap = finalGradeEl.parentNode;
+  const gr = finalGradeEl.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+  if (gr.width) {
+    const ring = document.createElement('i');
+    ring.className = 'fin-ring g-' + grade;
+    ring.style.left = (gr.left - wr.left + gr.width / 2) + 'px';
+    ring.style.top = (gr.top - wr.top + gr.height / 2) + 'px';
+    ring.style.width = ring.style.height = gr.width + 'px';
+    wrap.appendChild(ring);
+    const a = mdlAnimate(finAnims, ring, [
+      { transform: 'translate(-50%, -50%) scale(.6)', opacity: 0.95 },
+      { transform: 'translate(-50%, -50%) scale(2.6)', opacity: 0 },
+    ], { duration: 760, easing: mdlEaseOut, fill: 'forwards' });
+    const rm = () => ring.remove();
+    if (a) { a.onfinish = rm; a.oncancel = rm; } else setTimeout(rm, 800);
+  }
+  if (celebrate) finBurst(gr);
+}
+
+function finBurst(r) {
+  if (!finConfetti || !r || !r.width) return;
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const unit = Math.max(0.6, Math.min(1.4, window.innerHeight / 900));
+  const n = OPT.gfx ? 36 : 16;
+  for (let i = 0; i < n; i++) {
+    const el = document.createElement('i');
+    const w = (7 + Math.random() * 8) * unit, h = (4 + Math.random() * 5) * unit;
+    el.style.left = cx + 'px';
+    el.style.top = cy + 'px';
+    el.style.width = w + 'px';
+    el.style.height = h + 'px';
+    el.style.background = FIN_CONFETTI_COLORS[i % FIN_CONFETTI_COLORS.length];
+    if (i % 5 === 0) el.style.borderRadius = '50%';
+    finConfetti.appendChild(el);
+    const ang = (-90 + (Math.random() * 2 - 1) * 78) * Math.PI / 180;
+    const v = (240 + Math.random() * 300) * unit;
+    const dx = Math.cos(ang) * v, dy = Math.sin(ang) * v;
+    const fall = (260 + Math.random() * 260) * unit;
+    const rot = (Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 540);
+    const a = mdlAnimate(finAnims, el, [
+      { transform: 'translate(-50%, -50%) translate(0px, 0px) rotate(0deg)', opacity: 1, easing: 'cubic-bezier(.15, .75, .35, 1)' },
+      { transform: `translate(-50%, -50%) translate(${dx}px, ${dy}px) rotate(${rot * 0.4}deg)`, opacity: 1, offset: 0.38, easing: 'cubic-bezier(.45, 0, .85, .55)' },
+      { transform: `translate(-50%, -50%) translate(${dx * 1.35}px, ${dy + fall}px) rotate(${rot}deg)`, opacity: 0 },
+    ], { duration: 1500 + Math.random() * 900, delay: Math.random() * 90, fill: 'backwards' });
+    const rm = () => el.remove();
+    if (a) { a.onfinish = rm; a.oncancel = rm; } else setTimeout(rm, 2500);
+  }
+}
+
+function finExit(next) {
+  if (finClosing) return;
+  if (!results.classList.contains('show') || hsView) { next(); return; }
+  finClosing = true;
+  clearResultTimers();
+  mdlCancel(finAnims);
+  results.classList.add('fin-out');
+  const L = finAnims;
+  let dur = 150;
+  if (mdlReduced()) {
+    mdlAnimate(L, results, [{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' });
+  } else {
+    dur = 380;
+    const card = results.querySelector('.results-card');
+    mdlAnimate(L, card, [
+      { opacity: 1, transform: 'translateY(0) scale(1)' },
+      { opacity: 0, transform: 'translateY(30px) scale(.95)' },
+    ], { duration: 320, easing: mdlEaseIn, fill: 'forwards' });
+    mdlAnimate(L, finStage, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.08)' }],
+      { duration: 340, easing: 'ease-in', fill: 'forwards' });
+    mdlAnimate(L, results, [{ opacity: 1 }, { opacity: 0 }], { duration: 270, delay: 110, easing: 'ease-in', fill: 'forwards' });
+  }
+  finTimer = setTimeout(() => { finTimer = 0; next(); }, dur);
 }
 
 function calcAccuracy() {
@@ -1498,6 +1750,7 @@ function showResults() {
 
 function showResultsNow() {
   exitHighScoreView();
+  finReset();
   mode = 'idle';
   pauseBtn.classList.remove('show');
   setHudVisible(false);
@@ -1536,7 +1789,14 @@ function showResultsNow() {
 
   clearResultTimers();
   if (finalSongEl) finalSongEl.textContent = currentSong ? currentSong.title : '';
+  if (finArtistEl) finArtistEl.textContent = (currentSong && currentSong.artist) || '';
   setCoverImage(finalCoverEl, currentSong);
+  if (finAccBarEl) finAccBarEl.style.width = (acc * 100).toFixed(2) + '%';
+  if (finComboBarEl) finComboBarEl.style.width = (judgedCount > 0 ? Math.min(1, maxCombo / judgedCount) * 100 : 0).toFixed(2) + '%';
+  if (finJudgeBarEl) {
+    finJudgeBarEl.hidden = !(judgedCount > 0);
+    Array.from(finJudgeBarEl.children).forEach((seg, i) => { seg.style.flexGrow = String(stats[FIN_JUDGE_KEYS[i]] || 0); });
+  }
 
   finalScoreEl.textContent = '0';
   finalComboEl.textContent = '0';
@@ -1562,6 +1822,7 @@ function showResultsNow() {
   if (window.Shop) Shop.fillStrips();
   fillResultCenter(null);
   results.classList.add('show');
+  playFinishIn();
 
   afterMs(400, () => {
     animateNumber(finalScoreEl, score, 1000);
@@ -1582,6 +1843,7 @@ function showResultsNow() {
     if (grade === 'S' || grade === 'SS') triggerScreenFlash();
     shakeScreen(2);
   });
+  afterMs(1740, () => finStampImpact(grade, grade === 'S' || grade === 'SS' || fullCombo));
 
   if (allPerfect || fullCombo) {
     afterMs(1950, () => {
@@ -1622,7 +1884,214 @@ function showResultsNow() {
   }
 }
 
-function showGameOverScreen() {
+/* ------------------------------ GAME OVER ------------------------------
+   Satu alur yang nyambung saat pemain gagal:
+     1. layar meredup & memudar warna, tepi layar berdenyut merah (detak jantung), layar bergetar
+     2. HATI muncul, berdetak sekali, lalu RETAK & pecah jadi dua + serpihan + gelombang
+     3. kartu JATUH dari atas seperti kertas tergantung (membal, berayun, lalu diam)
+     4. cover jatuh seperti polaroid, stempel FAILED menghantam, judul GAME OVER memantul
+     5. statistik berurutan + angka menghitung, bar PROGRESS lagu mengisi sampai titik gagal
+     6. tombol naik berurutan; Play Again berdenyut halus (tombol baru aktif setelah semuanya mendarat)
+   Semua WAAPI (bisa dibatalkan bersih); reduced-motion -> crossfade sederhana. */
+const GO_T = { heart: 100, crack: 720, card: 860 }; // ms
+
+function goReset() {
+  mdlCancel(goAnims);
+  goShards.textContent = '';
+  gameOver.classList.remove('go-ready');
+}
+
+function goShake(px, ms) {
+  if (mdlReduced() || fxLight()) return;
+  const s = px;
+  mdlAnimate(goAnims, game, [
+    { transform: 'translate3d(0, 0, 0)' },
+    { transform: 'translate3d(' + (-s) + 'px, ' + (0.6 * s) + 'px, 0)', offset: 0.15 },
+    { transform: 'translate3d(' + (0.9 * s) + 'px, ' + (-0.5 * s) + 'px, 0)', offset: 0.35 },
+    { transform: 'translate3d(' + (-0.55 * s) + 'px, ' + (0.3 * s) + 'px, 0)', offset: 0.55 },
+    { transform: 'translate3d(' + (0.25 * s) + 'px, ' + (-0.15 * s) + 'px, 0)', offset: 0.78 },
+    { transform: 'translate3d(0, 0, 0)' },
+  ], { duration: ms, easing: 'ease-out' });
+}
+
+// Serpihan hati: lontaran ke atas lalu jatuh (gravitasi), dihitung per-keyframe supaya mulus.
+function goShardBurst() {
+  goShards.textContent = '';
+  const cols = ['#ff4d6d', '#ff8fb1', '#ffffff', '#c2185b', '#ffb3c7'];
+  const n = COARSE ? 10 : 16;
+  for (let i = 0; i < n; i++) {
+    const el = document.createElement('i');
+    const sz = 6 + Math.random() * 9;
+    el.style.width = el.style.height = sz.toFixed(1) + 'px';
+    el.style.margin = (-sz / 2).toFixed(1) + 'px 0 0 ' + (-sz / 2).toFixed(1) + 'px';
+    el.style.background = cols[i % cols.length];
+    goShards.appendChild(el);
+    const ang = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.5;
+    const sp = 140 + Math.random() * 280;
+    const vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp;
+    const g = 620 + Math.random() * 300;
+    const T = 0.85 + Math.random() * 0.5;
+    const spin = (Math.random() - 0.5) * 720;
+    const kf = [];
+    for (let k = 0; k <= 6; k++) {
+      const u = k / 6, t = u * T;
+      kf.push({
+        transform: 'translate(' + (vx * t).toFixed(1) + 'px, ' + (vy * t + 0.5 * g * t * t).toFixed(1) + 'px) rotate(' + (spin * u).toFixed(0) + 'deg) scale(' + (1 - 0.45 * u).toFixed(2) + ')',
+        opacity: u > 0.7 ? 1 - (u - 0.7) / 0.3 : 1,
+        offset: u,
+      });
+    }
+    mdlAnimate(goAnims, el, kf, { duration: T * 1000, delay: GO_T.crack + Math.random() * 60, easing: 'linear', fill: 'forwards' });
+  }
+}
+
+function playGameOverIn(prog) {
+  const L = goAnims;
+  mdlCancel(L);
+  const live = () => gameOver.classList.contains('show');
+  const k = prog && prog.k != null ? prog.k : null;
+  const kPct = k == null ? '0%' : (k * 100).toFixed(1) + '%';
+  const pct = k == null ? 0 : Math.round(k * 100);
+  goProgress.hidden = k == null;
+  if (k != null) {
+    goProgFill.style.width = kPct;
+    goProgMark.style.left = kPct;
+    goProgPct.textContent = '0%';
+  }
+
+  if (mdlReduced()) {
+    mdlAnimate(L, goVeil, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out', fill: 'backwards' });
+    mdlAnimate(L, goCard, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 80, easing: 'ease-out', fill: 'backwards' });
+    afterMs(120, () => {
+      if (!live()) return;
+      goScoreEl.textContent = Math.round(score).toLocaleString();
+      goComboEl.textContent = Math.round(maxCombo).toLocaleString();
+      if (k != null) goProgPct.textContent = pct + '%';
+    });
+    afterMs(340, () => { if (live()) gameOver.classList.add('go-ready'); });
+    return;
+  }
+
+  const light = fxLight();
+  const TH = GO_T.heart, TC = GO_T.crack, TD = GO_T.card;
+  const out = mdlEaseOut;
+
+  // 1) layar meredup + denyut merah + getar
+  mdlAnimate(L, goVeil, [{ opacity: 0 }, { opacity: 1 }], { duration: 520, easing: 'ease-out', fill: 'backwards' });
+  mdlAnimate(L, goVig, [
+    { opacity: 0 },
+    { opacity: 0.95, offset: 0.1 },
+    { opacity: 0.4, offset: 0.26 },
+    { opacity: 0.85, offset: 0.42 },
+    { opacity: 0.36, offset: 0.68 },
+    { opacity: 0.5 },
+  ], { duration: 1600, easing: 'ease-out', fill: 'both' });
+  goShake(Math.min(14, window.innerWidth * 0.011), 520);
+
+  // 2) hati: muncul -> berdetak -> retak -> pecah
+  mdlAnimate(L, goHeart, [
+    { opacity: 0, transform: 'scale(.3) rotate(-10deg)' },
+    { opacity: 1, transform: 'scale(1.16) rotate(2deg)', offset: 0.6 },
+    { opacity: 1, transform: 'scale(1) rotate(0deg)' },
+  ], { duration: 360, delay: TH, easing: out, fill: 'both' });
+  mdlAnimate(L, goHeart, [
+    { transform: 'scale(1)' },
+    { transform: 'scale(1.15)', offset: 0.4 },
+    { transform: 'scale(.97)', offset: 0.72 },
+    { transform: 'scale(1)' },
+  ], { duration: TC - (TH + 360), delay: TH + 360, easing: 'ease-in-out' });
+  mdlAnimate(L, goCrack, [{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }],
+    { duration: 320, delay: TC - 70, easing: 'ease-out', fill: 'forwards' });
+  // belahan hati sudah lenyap sebelum kartu menghantam (TD + 552 ms), jadi tidak ada sisa yang melayang
+  mdlAnimate(L, goHalfL, [
+    { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+    { transform: 'translate(-9%, 3%) rotate(-9deg)', opacity: 1, offset: 0.24 },
+    { transform: 'translate(-26%, 34%) rotate(-24deg)', opacity: 0.85, offset: 0.62 },
+    { transform: 'translate(-38%, 70%) rotate(-38deg)', opacity: 0 },
+  ], { duration: 640, delay: TC, easing: 'cubic-bezier(.45, 0, .85, .6)', fill: 'forwards' });
+  mdlAnimate(L, goHalfR, [
+    { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+    { transform: 'translate(9%, 5%) rotate(8deg)', opacity: 1, offset: 0.24 },
+    { transform: 'translate(28%, 38%) rotate(26deg)', opacity: 0.85, offset: 0.62 },
+    { transform: 'translate(40%, 76%) rotate(42deg)', opacity: 0 },
+  ], { duration: 660, delay: TC, easing: 'cubic-bezier(.45, 0, .85, .6)', fill: 'forwards' });
+  mdlAnimate(L, goRing, [
+    { opacity: 0.95, transform: 'translate(-50%, -50%) scale(.25)' },
+    { opacity: 0, transform: 'translate(-50%, -50%) scale(3.4)' },
+  ], { duration: 780, delay: TC, easing: out, fill: 'forwards' });
+  if (!light) goShardBurst();
+  afterMs(TC, () => { if (live() && navigator.vibrate && OPT.vib) navigator.vibrate([40, 30, 90]); });
+
+  // 3) kartu jatuh seperti kertas tergantung
+  mdlAnimate(L, goCard, [
+    { transform: 'translateY(-125vh) rotate(-9deg)', easing: 'cubic-bezier(.55, 0, .85, .4)' },
+    { transform: 'translateY(0) rotate(3.6deg) scale(1.035, .955)', offset: 0.46, easing: 'cubic-bezier(.2, .7, .3, 1)' },
+    { transform: 'translateY(-2.5%) rotate(-2.1deg) scale(.992, 1.012)', offset: 0.66, easing: 'ease-in-out' },
+    { transform: 'translateY(0) rotate(.9deg) scale(1, 1)', offset: 0.83, easing: 'ease-out' },
+    { transform: 'translateY(0) rotate(0deg) scale(1)' },
+  ], { duration: 1200, delay: TD, fill: 'backwards' });
+  afterMs(TD + 552, () => { if (!live()) return; goShake(Math.min(9, window.innerWidth * 0.007), 380); buzz(22); });
+
+  // 4) cover jatuh, stempel menghantam, judul memantul
+  mdlAnimate(L, goCoverWrap, [
+    { opacity: 0, transform: 'translateY(-36px) rotate(-16deg) scale(1.22)' },
+    { opacity: 1, transform: 'translateY(0) rotate(0deg) scale(1)' },
+  ], { duration: 720, delay: TD + 380, easing: 'cubic-bezier(.2, 1.25, .4, 1)', fill: 'backwards' });
+  mdlAnimate(L, goStamp, [
+    { opacity: 0, transform: 'rotate(-26deg) scale(3.2)' },
+    { opacity: 1, transform: 'rotate(-8deg) scale(.88)', offset: 0.6 },
+    { opacity: 1, transform: 'rotate(-11deg) scale(1)' },
+  ], { duration: 540, delay: TD + 820, easing: out, fill: 'backwards' });
+  afterMs(TD + 820 + 320, () => { if (live()) buzz(12); });
+  mdlAnimate(L, goTitle, [
+    { opacity: 0, transform: 'translateY(-40px) scale(1.7) rotate(-6deg)' },
+    { opacity: 1, transform: 'translateY(6px) scale(.94) rotate(1.5deg)', offset: 0.55 },
+    { opacity: 1, transform: 'translateY(-2px) scale(1.03) rotate(-.6deg)', offset: 0.78 },
+    { opacity: 1, transform: 'translateY(0) scale(1) rotate(0deg)' },
+  ], { duration: 780, delay: TD + 460, easing: out, fill: 'backwards' });
+  mdlAnimate(L, goTitleGlow, [{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: TD + 560, easing: 'ease-out', fill: 'backwards' });
+  mdlAnimate(L, goTitleGlow, [{ opacity: 1 }, { opacity: 0.55 }],
+    { duration: 1400, delay: TD + 1300, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out', fill: 'backwards' });
+
+  // 5) statistik + progress
+  goStatEls.forEach((el, i) => mdlAnimate(L, el, [
+    { opacity: 0, transform: 'translateY(18px) scale(.92)' },
+    { opacity: 1, transform: 'translateY(0) scale(1)' },
+  ], { duration: 540, delay: TD + 650 + i * 100, easing: out, fill: 'backwards' }));
+  afterMs(TD + 720, () => {
+    if (!live()) return;
+    animateNumber(goScoreEl, score, 1100);
+    animateNumber(goComboEl, maxCombo, 950);
+  });
+  if (k != null) {
+    const fillEase = 'cubic-bezier(.33, 1, .68, 1)';
+    mdlAnimate(L, goProgress, [
+      { opacity: 0, transform: 'translateY(14px)' },
+      { opacity: 1, transform: 'translateY(0)' },
+    ], { duration: 480, delay: TD + 820, easing: out, fill: 'backwards' });
+    mdlAnimate(L, goProgFill, [{ width: '0%' }, { width: kPct }], { duration: 1000, delay: TD + 950, easing: fillEase, fill: 'backwards' });
+    mdlAnimate(L, goProgMark, [{ left: '0%' }, { left: kPct }], { duration: 1000, delay: TD + 950, easing: fillEase, fill: 'backwards' });
+    mdlAnimate(L, goProgMark, [
+      { transform: 'scale(1)' }, { transform: 'scale(1.5)', offset: 0.45 }, { transform: 'scale(1)' },
+    ], { duration: 380, delay: TD + 1930, easing: out });
+    afterMs(TD + 950, () => { if (live()) animateNumber(goProgPct, pct, 1000, (v) => Math.round(v) + '%'); });
+  }
+
+  // 6) tombol
+  goBtnEls.forEach((el, i) => mdlAnimate(L, el, [
+    { opacity: 0, transform: 'translateY(36px) scale(.86)' },
+    { opacity: 1, transform: 'translateY(-5px) scale(1.04)', offset: 0.65 },
+    { opacity: 1, transform: 'translateY(0) scale(1)' },
+  ], { duration: 640, delay: TD + 1050 + i * 100, easing: out, fill: 'backwards' }));
+  const paImg = btnGoPlayAgain.querySelector('img');
+  if (paImg) mdlAnimate(L, paImg, [
+    { filter: 'drop-shadow(0 0 0 rgba(255, 102, 163, 0))' },
+    { filter: 'drop-shadow(0 0 12px rgba(255, 102, 163, .95))' },
+  ], { duration: 1000, delay: TD + 1900, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out', fill: 'backwards' });
+  afterMs(TD + 1500, () => { if (live()) gameOver.classList.add('go-ready'); });
+}
+
+function showGameOverScreen(prog) {
   pauseBtn.classList.remove('show');
   setHudVisible(false);
   hideTransientHud();
@@ -1633,6 +2102,7 @@ function showGameOverScreen() {
   beatPulse.style.opacity = 0;
   lastBeatOpacity = 0;
 
+  goReset();
   if (goSongEl) goSongEl.textContent = songLabel();
   setCoverImage(goCoverEl, currentSong);
 
@@ -1645,28 +2115,145 @@ function showGameOverScreen() {
   gameOver.classList.add('show');
 
   clearResultTimers();
-  afterMs(400, () => {
-    animateNumber(goScoreEl, score, 1000);
-    animateNumber(goComboEl, maxCombo, 900);
-  });
+  playGameOverIn(prog);
 }
 
 function hideGameOverScreen() {
+  goReset();
   gameOver.classList.remove('show');
 }
 
 function triggerGameOver() {
+  // seberapa jauh lagu sempat dimainkan sebelum gagal (dibaca sebelum musik dihentikan)
+  let k = null;
+  try {
+    const total = songLengthMs();
+    if (total > 0) k = Math.max(0, Math.min(1, getSongTime() / total));
+  } catch (e) {  }
   mode = 'gameover';
   music.pause();
   releaseAllInputs();
   playGameOverSound();
-  showGameOverScreen();
+  showGameOverScreen({ k });
 }
 
 function refreshGfx() {
   try {
     if (FIELD.W) { buildSprites(); drawStatic(); }
   } catch (e) {  }
+}
+
+/* ------------------------------ PAUSE MENU ------------------------------
+   Kartu pause "tumbuh" dari tombol pause, lalu saat RESUME mengecil kembali ke
+   tombol itu sebelum hitung mundur 3-2-1 dimulai. RESTART / EXIT: kartu turun
+   & memudar dulu, baru aksinya dijalankan. */
+function fmtClock(ms) {
+  const t = Math.max(0, Math.floor((ms || 0) / 1000));
+  return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+}
+
+function songLengthMs() {
+  let d = 0;
+  try { if (useAudio && isFinite(music.duration) && music.duration > 0) d = music.duration * 1000; } catch (e) {  }
+  if (!d && queue.length) {
+    const last = queue[queue.length - 1];
+    d = last.time + (last.dur > 0 ? last.dur : 0) + 1500;
+  }
+  return d;
+}
+
+function fillPauseInfo() {
+  setCoverImage(psCoverEl, currentSong);
+  psSongEl.textContent = currentSong ? currentSong.title : '';
+  psArtistEl.textContent = (currentSong && currentSong.artist) || '';
+  const total = songLengthMs();
+  const now = Math.max(0, total > 0 ? Math.min(total, frozenTime || 0) : (frozenTime || 0));
+  const k = total > 0 ? Math.min(1, now / total) : 0;
+  psNowEl.textContent = fmtClock(now);
+  psTotalEl.textContent = total > 0 ? fmtClock(total) : '--:--';
+  pauseOverlay.dataset.k = k.toFixed(4);
+  psFillEl.style.width = (k * 100).toFixed(2) + '%';
+  psKnobEl.style.left = (k * 100).toFixed(2) + '%';
+  psScoreEl.textContent = NUM_FMT.format(Math.round(score));
+  psComboEl.textContent = NUM_FMT.format(combo);
+  psAccEl.textContent = judgedCount > 0 ? (calcAccuracy() * 100).toFixed(1) + '%' : '–';
+}
+
+function openPauseOverlay(fromRect) {
+  clearTimeout(psTimer); psTimer = 0;
+  mdlCancel(psAnims);
+  psClosing = false;
+  pauseOverlay.classList.remove('ps-out');
+  fillPauseInfo();
+  pauseOverlay.classList.add('show');
+  const L = psAnims;
+  if (mdlReduced()) {
+    mdlAnimate(L, pauseOverlay, [{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'ease-out' });
+  } else {
+    mdlAnimate(L, psBackdrop, [{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
+    const fly = fromRect && mdlFlyKeyframes(psCard, fromRect);
+    if (fly) {
+      fly[0].opacity = 0; fly[1].opacity = 1;
+      mdlAnimate(L, psCard, fly, { duration: 540, easing: mdlEaseOut, fill: 'backwards' });
+    } else {
+      mdlAnimate(L, psCard, [
+        { opacity: 0, transform: 'translateY(28px) scale(.94)' },
+        { opacity: 1, transform: 'translateY(0) scale(1)' },
+      ], { duration: 480, easing: mdlEaseOut, fill: 'backwards' });
+    }
+    const parts = Array.from(psCard.querySelectorAll('.ps-head, .ps-progress, .ps-stat, .ps-resume, .ps-row > .ps-btn, .ps-hint'));
+    mdlStagger(L, parts, 150, 40);
+    const k = Number(pauseOverlay.dataset.k) || 0;
+    mdlAnimate(L, psFillEl, [{ width: '0%' }, { width: (k * 100) + '%' }],
+      { duration: 760, delay: 220, easing: mdlEaseOut, fill: 'backwards' });
+    mdlAnimate(L, psKnobEl, [{ left: '0%', opacity: 0 }, { left: (k * 100) + '%', opacity: 1 }],
+      { duration: 760, delay: 220, easing: mdlEaseOut, fill: 'backwards' });
+  }
+  if (!matchMedia('(pointer: coarse)').matches) {
+    setTimeout(() => { if (pauseOverlay.classList.contains('show') && !psClosing) btnResume.focus({ preventScroll: true }); }, 60);
+  }
+}
+
+function closePauseOverlay(kind, done) {
+  if (psClosing) return;
+  psClosing = true;
+  mdlCancel(psAnims);
+  pauseOverlay.classList.add('ps-out');
+  if (pauseOverlay.contains(document.activeElement)) { try { document.activeElement.blur(); } catch (e) {  } }
+  const L = psAnims;
+  let dur;
+  if (mdlReduced()) {
+    dur = 130;
+    mdlAnimate(L, pauseOverlay, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' });
+  } else {
+    const keys = kind === 'resume' && psFromRect && mdlFlyKeyframes(psCard, psFromRect);
+    if (keys) {
+      dur = 360;
+      mdlAnimate(L, psCard, [
+        { transform: keys[1].transform, opacity: 1 },
+        { transform: keys[0].transform, opacity: 0 },
+      ], { duration: 340, easing: 'cubic-bezier(.55, 0, .3, 1)', fill: 'forwards' });
+    } else {
+      dur = 300;
+      mdlAnimate(L, psCard, [
+        { opacity: 1, transform: 'translateY(0) scale(1)' },
+        { opacity: 0, transform: 'translateY(24px) scale(.95)' },
+      ], { duration: 280, easing: mdlEaseIn, fill: 'forwards' });
+    }
+    mdlAnimate(L, psBackdrop, [{ opacity: 1 }, { opacity: 0 }], { duration: dur - 40, delay: 40, easing: 'ease-in', fill: 'forwards' });
+  }
+  psTimer = setTimeout(() => {
+    psTimer = 0;
+    hidePauseOverlay();
+    if (done) done();
+  }, dur);
+}
+
+function hidePauseOverlay() {
+  clearTimeout(psTimer); psTimer = 0;
+  mdlCancel(psAnims);
+  psClosing = false;
+  pauseOverlay.classList.remove('show', 'ps-out');
 }
 
 function pauseGame() {
@@ -1680,19 +2267,39 @@ function pauseGame() {
   if (window.Shop) Shop.setCheerPaused(true);
   music.pause();
   countdownEl.classList.remove('show');
-  pauseOverlay.classList.add('show');
+  let from = null;
+  if (pauseBtn.classList.contains('show')) {
+    const r = pauseBtn.getBoundingClientRect();
+    if (mdlRectOk(r)) from = r;
+  }
+  psFromRect = from;
   pauseBtn.classList.remove('show');
+  openPauseOverlay(from);
 }
 
 function resumeGame() {
+  if (mode !== 'paused' || psClosing) return;
+  closePauseOverlay('resume', beginResumeCountdown);
+}
+
+function beginResumeCountdown() {
   if (mode !== 'paused') return;
+  if (document.hidden) { openPauseOverlay(null); return; }
   mode = 'countdown';
   refreshGfx();
   if (window.Shop) Shop.setCheerPaused(false);
   countdownEnd = performance.now() + COUNTDOWN_STEP * 3;
   lastCountdownNum = 0;
-  pauseOverlay.classList.remove('show');
   pauseBtn.classList.add('show');
+  if (!mdlReduced() && pauseBtn.animate) {
+    try {
+      pauseBtn.animate([
+        { transform: 'scale(.4)', opacity: 0 },
+        { transform: 'scale(1.08)', opacity: 1, offset: 0.7 },
+        { transform: 'scale(1)', opacity: 1 },
+      ], { duration: 380, easing: 'ease-out' });
+    } catch (e) {  }
+  }
   countdownEl.classList.add('show');
   startUpdateLoop();
 }
@@ -1790,7 +2397,7 @@ function backToSongSelect() {
   countdownEl.classList.remove('show');
   hideResults();
   hideGameOverScreen();
-  pauseOverlay.classList.remove('show');
+  hidePauseOverlay();
   document.querySelectorAll('.song-card.selected').forEach(c => c.classList.remove('selected'));
   selectedSong = null;
   music.pause();
@@ -1812,6 +2419,277 @@ function backToSongSelect() {
   currentSong = null;
   currentChart = [];
   showSongSelect();
+}
+
+/* ==========================================================================
+   TRANSISI KELUAR GAME  (EXIT dari PAUSE / FINISH / GAME OVER  ->  pilih lagu)
+   --------------------------------------------------------------------------
+   Satu alur yang nyambung dari awal sampai akhir:
+     1. kartu pause/finish naik & memudar, COVER lagu "terbang" ke tengah layar
+     2. tirai pink turun dari atas (dari tengah ke tepi) + sinar & gelombang
+     3. saat layar tertutup penuh, menu pilih lagu disiapkan di belakang tirai
+     4. tirai turun melewati layar, COVER terbang & mendarat tepat di kartu lagu
+        yang tadi dimainkan (posisinya dibaca langsung tiap frame -> selalu pas)
+     5. header menu turun masuk, kartu-kartu lagu naik berurutan dari kartu terpilih
+   Semua pakai Web Animations API / rAF; reduced-motion -> crossfade sederhana.
+   ========================================================================== */
+const EX_N = 6;
+const exitFx = document.createElement('div');
+exitFx.id = 'exit-fx';
+exitFx.setAttribute('aria-hidden', 'true');
+let exPanelsHtml = '';
+for (let i = 0; i < EX_N; i++) {
+  exPanelsHtml += '<i style="left:' + (i * 100 / EX_N).toFixed(3) + '%;width:' + (100 / EX_N + 0.5).toFixed(3) + '%"></i>';
+}
+exitFx.innerHTML = `
+  <div class="ex-fade"></div>
+  <div class="ex-panels">${exPanelsHtml}</div>
+  <div class="ex-glow"><div class="ex-rays"></div></div>
+  <div class="ex-ring"></div>
+  <div class="ex-cover"></div>
+  <div class="ex-title"><span>${Icon.svg('note')}<b></b></span></div>`;
+document.body.appendChild(exitFx);
+const exFade = exitFx.querySelector('.ex-fade');
+const exGlow = exitFx.querySelector('.ex-glow');
+const exRing = exitFx.querySelector('.ex-ring');
+const exCover = exitFx.querySelector('.ex-cover');
+const exTitle = exitFx.querySelector('.ex-title');
+const exTitleTxt = exitFx.querySelector('.ex-title b');
+const exPanelEls = Array.from(exitFx.querySelectorAll('.ex-panels i'));
+const exAnims = [], exCoverAnims = [], exCardAnims = [], exInAnims = [];
+let exitBusy = false, exToken = 0, exHiddenCover = null;
+
+const exWait = (ms) => new Promise(r => setTimeout(r, ms));
+function exFrames(n) {
+  return new Promise(r => {
+    let left = n, done = false;
+    const fin = () => { if (!done) { done = true; r(); } };
+    const step = () => { if (--left <= 0) fin(); else requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+    setTimeout(fin, 60 * n + 120);
+  });
+}
+function exSettle(list, maxMs) {
+  const all = Promise.all(list.map(a => (a && a.finished ? a.finished.catch(() => {}) : null)));
+  return Promise.race([all, exWait(maxMs)]);
+}
+const exInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const exAt = (i) => Math.abs(i - (EX_N - 1) / 2); // jarak panel dari tengah layar
+
+function exSound(step) {
+  try {
+    ensureAudio();
+    if (step === 'close') {
+      uNoise({ at: 0.12, from: 500, to: 4200, dur: 0.34, vol: 0.085, q: 0.8 });
+      uTone(98, { at: 0.6, dur: 0.22, to: 52, vol: 0.2 });
+    } else {
+      uNoise({ from: 3800, to: 600, dur: 0.3, vol: 0.06, q: 0.8 });
+      [659.25, 880, 1318.5].forEach((f, i) => uTone(f, { at: 0.55 + i * 0.05, dur: 0.22, vol: 0.06, type: 'triangle' }));
+    }
+  } catch (e) {  }
+}
+
+function exitSourceFor(kind) {
+  if (kind === 'pause') return psCoverEl;
+  if (kind === 'gameover') return goCoverEl;
+  return finalCoverEl;
+}
+function exitCardFor(kind) {
+  if (kind === 'pause') return psCard;
+  if (kind === 'gameover') return gameOver.querySelector('.gameover-card');
+  return results.querySelector('.results-card');
+}
+
+function exCleanup() {
+  mdlCancel(exAnims); mdlCancel(exCoverAnims); mdlCancel(exCardAnims);
+  exitFx.classList.remove('on');
+  exitFx.style.pointerEvents = '';
+  exCover.style.cssText = '';
+  exCover.textContent = '';
+  if (exHiddenCover) { exHiddenCover.classList.remove('cp-src-empty'); exHiddenCover = null; }
+  exitBusy = false;
+}
+
+// Animasi masuk menu lagu: header turun, kartu naik berurutan dari kartu terpilih.
+function exMenuIn(tCard) {
+  mdlCancel(exInAnims);
+  if (mdlReduced()) return;
+  const head = Array.prototype.slice.call(menuScreen.querySelectorAll('.menu-header > *'));
+  head.forEach((el, i) => {
+    const delay = 240 + i * 60;
+    if (HAS_TRANSLATE) mdlAnimate(exInAnims, el, [{ translate: '0 -56px' }, { translate: '0 0' }], { duration: 640, delay, easing: mdlEaseOut, fill: 'backwards' });
+    mdlAnimate(exInAnims, el, [{ opacity: 0, offset: 0 }], { duration: 420, delay, easing: 'ease-out', fill: 'backwards' });
+  });
+  const cards = carouselCards();
+  const sel = Math.max(0, cards.indexOf(tCard));
+  cards.forEach((c, i) => {
+    const r = c.getBoundingClientRect();
+    if (r.right < -40 || r.left > window.innerWidth + 40) return;
+    const isSel = c === tCard;
+    const delay = isSel ? 120 : 300 + Math.abs(i - sel) * 85;
+    if (HAS_TRANSLATE) mdlAnimate(exInAnims, c, [{ translate: isSel ? '0 40px' : '0 96px' }, { translate: '0 0' }], { duration: 660, delay, easing: mdlEaseOut, fill: 'backwards' });
+    mdlAnimate(exInAnims, c, [{ opacity: 0, offset: 0 }], { duration: 440, delay, easing: 'ease-out', fill: 'backwards' });
+  });
+}
+
+async function exRun(kind) {
+  const token = ++exToken;
+  let swapped = false;
+  try {
+    const reduced = mdlReduced();
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const srcEl = exitSourceFor(kind);
+    const srcRect = srcEl ? srcEl.getBoundingClientRect() : null;
+    const card = exitCardFor(kind);
+    const songTitle = currentSong ? (currentSong.title || '') : '';
+    mdlCancel(exAnims); mdlCancel(exCoverAnims); mdlCancel(exCardAnims); mdlCancel(exInAnims);
+    exitFx.classList.add('on');
+
+    // ---------- cover klon (dibuat sebesar ukuran TUJUAN supaya tetap tajam) ----------
+    const haveCover = !reduced && !!srcEl && mdlRectOk(srcRect) && srcEl.offsetWidth > 8;
+    const cx = vw / 2, cy = vh * 0.45;
+    const T = Math.max(130, Math.min(340, Math.min(vw, vh) * 0.36));
+    if (haveCover) {
+      const B = srcEl.offsetWidth;
+      const c0x = srcRect.left + srcRect.width / 2, c0y = srcRect.top + srcRect.height / 2;
+      exCover.textContent = '';
+      exCover.innerHTML = srcEl.innerHTML;
+      Object.assign(exCover.style, {
+        display: 'block', width: T + 'px', height: T + 'px',
+        left: (cx - T / 2) + 'px', top: (cy - T / 2) + 'px', padding: Math.max(4, T * 0.05) + 'px',
+      });
+      exCover.style.setProperty('--ex-b', T + 'px');
+      srcEl.style.visibility = 'hidden';
+      mdlAnimate(exCoverAnims, exCover, [
+        { transform: `translate(${c0x - cx}px, ${c0y - cy}px) rotate(-3deg) scale(${B / T})` },
+        { transform: 'translate(0px, 0px) rotate(0deg) scale(1)' },
+      ], { duration: 640, easing: 'cubic-bezier(.2, 1.12, .35, 1)', fill: 'forwards' });
+
+      exRing.style.cssText = `left:${cx - T / 2}px;top:${cy - T / 2}px;width:${T}px;height:${T}px`;
+      mdlAnimate(exAnims, exRing, [
+        { transform: 'scale(.9)', opacity: 0.85 },
+        { transform: 'scale(1.9)', opacity: 0 },
+      ], { duration: 720, delay: 470, easing: mdlEaseOut, fill: 'both' });
+      exTitleTxt.textContent = songTitle;
+      exTitle.style.top = (cy + T / 2 + 16) + 'px';
+      mdlAnimate(exAnims, exTitle, [
+        { opacity: 0, transform: 'translateY(14px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ], { duration: 380, delay: 560, easing: mdlEaseOut, fill: 'both' });
+    }
+
+    // ---------- kartu keluar + tirai turun ----------
+    if (reduced) {
+      mdlAnimate(exAnims, exFade, [{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out', fill: 'forwards' });
+      await exWait(180);
+    } else {
+      if (card) mdlAnimate(exCardAnims, card, [
+        { opacity: 1, transform: 'translateY(0) scale(1)' },
+        { opacity: 0, transform: 'translateY(-22px) scale(.94)' },
+      ], { duration: 340, easing: mdlEaseIn, fill: 'forwards' });
+      exPanelEls.forEach((p, i) => mdlAnimate(exAnims, p, [
+        { transform: 'translateY(-110%)' }, { transform: 'translateY(0%)' },
+      ], { duration: 480, delay: 150 + exAt(i) * 70, easing: 'cubic-bezier(.62, 0, .22, 1)', fill: 'forwards' }));
+      mdlAnimate(exAnims, exGlow, [{ opacity: 0 }, { opacity: 1 }], { duration: 460, delay: 360, easing: 'ease-out', fill: 'forwards' });
+      exSound('close');
+      await exWait(150 + exAt(0) * 70 + 480 + 30);
+    }
+    if (token !== exToken) return;
+
+    // ---------- layar tertutup penuh: ganti ke menu lagu di belakang tirai ----------
+    backToSongSelect();
+    swapped = true;
+    mdlCancel(exCardAnims);
+    if (srcEl) srcEl.style.visibility = '';
+    await exFrames(3);
+    await exWait(reduced ? 40 : 90);
+    if (token !== exToken) return;
+
+    const cards = carouselCards();
+    let tCard = (selectedCardEl && selectedCardEl.isConnected) ? selectedCardEl : null;
+    if (!tCard) tCard = cards.find(c => c.dataset.songId === lastPlayedId) || null;
+    const tCover = tCard && tCard.querySelector('.song-cover');
+    const flies = haveCover && !!tCover;
+    if (flies) { tCover.classList.add('cp-src-empty'); exHiddenCover = tCover; }
+
+    // ---------- reveal ----------
+    const t0 = performance.now();
+    if (reduced) {
+      mdlAnimate(exAnims, exFade, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' });
+      await exWait(240);
+      return;
+    }
+    exSound('open');
+    exMenuIn(tCard);
+    mdlAnimate(exAnims, exTitle, [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-10px)' }],
+      { duration: 220, easing: 'ease-in', fill: 'forwards' });
+    mdlAnimate(exAnims, exGlow, [{ opacity: 1 }, { opacity: 0 }], { duration: 520, easing: 'ease-in', fill: 'forwards' });
+    exPanelEls.forEach((p, i) => mdlAnimate(exAnims, p, [
+      { transform: 'translateY(0%)' }, { transform: 'translateY(110%)' },
+    ], { duration: 520, delay: 80 + exAt(i) * 70, easing: 'cubic-bezier(.6, 0, .25, 1)', fill: 'forwards' }));
+
+    let flight = Promise.resolve();
+    if (haveCover && !flies) {
+      mdlAnimate(exAnims, exCover, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-in', fill: 'forwards' });
+    }
+    if (flies) {
+      // lepas animasi bawaan, pegang posisi akhirnya lalu terbang mengikuti posisi kartu (dibaca tiap frame)
+      exCover.style.transform = 'translate(0px, 0px) rotate(0deg) scale(1)';
+      mdlCancel(exCoverAnims);
+      flight = new Promise((resolve) => {
+        const start = t0 + 120, DUR = 780;
+        const hop = Math.min(60, vh * 0.08);
+        const step = (now) => {
+          const k = Math.max(0, Math.min(1, (now - start) / DUR));
+          const e = exInOut(k);
+          const tr = tCover.getBoundingClientRect();
+          const ok = tr.width > 4;
+          const tx = ok ? tr.left + tr.width / 2 : cx, ty = ok ? tr.top + tr.height / 2 : cy;
+          const ts = ok ? tr.width / T : 1;
+          const x = cx + (tx - cx) * e;
+          const y = cy + (ty - cy) * e - Math.sin(Math.PI * k) * hop;
+          exCover.style.transform = `translate(${x - cx}px, ${y - cy}px) rotate(${(-2.5 * e).toFixed(2)}deg) scale(${1 + (ts - 1) * e})`;
+          if (k < 1) requestAnimationFrame(step); else resolve();
+        };
+        requestAnimationFrame(step);
+      });
+      await Promise.race([flight, exWait(1800)]);
+      if (token !== exToken) return;
+      // mendarat: cover asli muncul, klon memudar, gelombang kecil + "pop"
+      const lr = tCover.getBoundingClientRect();
+      exHiddenCover.classList.remove('cp-src-empty'); exHiddenCover = null;
+      mdlAnimate(exAnims, exCover, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' });
+      if (HAS_TRANSLATE && lr.width > 4) {
+        try { tCover.animate([{ scale: '1.08' }, { scale: '1' }], { duration: 380, easing: mdlEaseOut }); } catch (e) {  }
+        exRing.style.cssText = `left:${lr.left}px;top:${lr.top}px;width:${lr.width}px;height:${lr.height}px`;
+        mdlAnimate(exAnims, exRing, [
+          { transform: 'scale(1)', opacity: 0.8 },
+          { transform: 'scale(1.55)', opacity: 0 },
+        ], { duration: 560, easing: mdlEaseOut, fill: 'both' });
+      }
+    }
+    // lepas pemblokir klik begitu cover mendarat; lalu tunggu semua animasi tirai/cover/ring selesai
+    // sebelum overlay dilepas (dulu timer tetap 900ms memotong cover & gelombang di tengah jalan)
+    exitFx.style.pointerEvents = 'none';
+    await exSettle(exAnims, 1600);
+    if (token !== exToken) return;
+  } catch (err) {
+    console.warn('exit transition:', err);
+  } finally {
+    if (!swapped) { try { backToSongSelect(); } catch (e) {  } }
+    if (token === exToken) exCleanup();
+  }
+}
+
+function leaveToSongSelect(kind) {
+  if (exitBusy) return;
+  exitBusy = true;
+  clearTimeout(psTimer); psTimer = 0;
+  clearTimeout(finTimer); finTimer = 0;
+  if (kind === 'pause') psClosing = true;
+  if (kind === 'finish') { finClosing = true; clearResultTimers(); }
+  try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {  }
+  exRun(kind);
 }
 
 function tryLandscapeLock() {
@@ -2000,6 +2878,17 @@ function playGameOverSound() {
   chime.connect(chimeGain).connect(audioCtx.destination);
   chime.start(now + 1.5);
   chime.stop(now + 2.9);
+  // lapisan efek yang mengikuti animasi: hati retak, kartu menghantam, stempel menghantam
+  if (!mdlReduced()) {
+    try {
+      uNoise({ at: 0.72, from: 4600, to: 700, dur: 0.24, vol: 0.13, q: 0.8 });
+      uTone(1568, { at: 0.72, dur: 0.14, to: 392, vol: 0.05, type: 'triangle' });
+      uNoise({ at: 1.41, type: 'lowpass', from: 1000, to: 120, dur: 0.2, vol: 0.16 });
+      uTone(72, { at: 1.41, dur: 0.32, to: 40, vol: 0.26 });
+      uNoise({ at: 2.0, type: 'lowpass', from: 700, to: 140, dur: 0.12, vol: 0.1 });
+      uTone(96, { at: 2.0, dur: 0.2, to: 55, vol: 0.16 });
+    } catch (e) {  }
+  }
 }
 
 function playComboSound(comboValue) {
@@ -4620,11 +5509,11 @@ function updateComboVisuals() {
   magicFx.setCombo(combo);
 }
 
+// Saat MISS kotak combo cukup dikosongkan (state 'off' = kotak putus-putus kosong).
+// Dulu di sini dipasang class 'broke' yang animasinya memudar sampai opacity 0 dan
+// tertahan (forwards), sehingga kotak combo hilang total setelah miss.
 function showBrokenCombo(prev) {
-  if (prev < 5) return;
-  comboNumEl.textContent = prev;
-  shownCombo = -1;
-  comboEl.className = `tier-${getTier(prev)} broke`;
+  setComboHidden();
 }
 
 function updateScoreboard() {
@@ -5035,7 +5924,7 @@ const START_ARM_MAX_MS = 600;
   const st = document.createElement('style');
   st.textContent =
     'body.intro-hud .card-cheer, body.intro-hud #score, body.intro-hud #life, body.intro-hud #pause-btn { opacity: 0 !important; transition: none !important; }' +
-    'body.intro-hud #score, body.intro-hud #life { translate: 0 -14px; }' +
+    'body.intro-hud #score, body.intro-hud #life { translate: 0 18px; }' +
     'body.intro-hud-in .card-cheer, body.intro-hud-in #score, body.intro-hud-in #life, body.intro-hud-in #pause-btn { transition: opacity 700ms ease-out, translate 700ms ease-out !important; }';
   document.head.appendChild(st);
 })();
@@ -5242,7 +6131,7 @@ function setupTreasure() {
 function startPlayback() {
   hideResults();
   hideGameOverScreen();
-  pauseOverlay.classList.remove('show');
+  hidePauseOverlay();
   hideTransientHud();
   stopPreview();
   applySongVolume(currentSong);
@@ -5415,16 +6304,25 @@ backToMainBtn.addEventListener('click', () => showMainMenu());
 
 document.getElementById('rotate-hint').addEventListener('click', () => { tryFullscreen(); tryLandscapeLock(); });
 
-btnPlayAgain.addEventListener('click', () => { if (currentSong) startPlayback(); });
-btnBack.addEventListener('click', () => { backToSongSelect(); });
+btnPlayAgain.addEventListener('click', () => { if (currentSong) finExit(() => startPlayback()); });
+btnBack.addEventListener('click', () => {
+  if (exitBusy) return;
+  if (hsView || !results.classList.contains('show')) { backToSongSelect(); return; }
+  leaveToSongSelect('finish');
+});
 btnGoPlayAgain.addEventListener('click', () => { if (currentSong) startPlayback(); });
-btnGoBack.addEventListener('click', () => { backToSongSelect(); });
+btnGoBack.addEventListener('click', () => { if (exitBusy) return; leaveToSongSelect('gameover'); });
 btnResume.addEventListener('click', () => { resumeGame(); });
-btnQuit.addEventListener('click', () => { backToSongSelect(); });
+btnQuit.addEventListener('click', () => {
+  if (mode !== 'paused' || psClosing || exitBusy) return;
+  leaveToSongSelect('pause');
+});
 btnRestart.addEventListener('click', () => {
-  if (!currentSong) return;
-  if (window.Shop) Shop.setCheerPaused(false);
-  startPlayback();
+  if (!currentSong || mode !== 'paused' || psClosing) return;
+  closePauseOverlay('restart', () => {
+    if (window.Shop) Shop.setCheerPaused(false);
+    startPlayback();
+  });
 });
 (function easyPause() {
   const st = document.createElement('style');
@@ -5609,7 +6507,7 @@ const UI_MAP = [
   ['#btn-play-again, #btn-go-play-again, #btn-restart', 'retry'],
   ['.cards-tab', 'tab'],
   ['.cards-chip', 'chip'],
-  ['.cv-close, .sh-mx, .hs-close, .hs-done', 'close'],
+  ['.cv-close, .sh-mx, .hs-close, .hs-done, .opt-x', 'close'],
   ['.op-arrow.l', 'arrowL'],
   ['.op-arrow.r', 'arrowR'],
   ['.op-ok', null],
@@ -5766,36 +6664,84 @@ function cpHideSource(song) {
 function cpRestoreSource() {
   if (cpHiddenCover) { cpHiddenCover.classList.remove('cp-src-empty'); cpHiddenCover = null; }
 }
+/* Label di kartu lagu (stamp rating, label treasure, badge daily, tombol play) dianimasikan
+   HILANG lebih dulu saat modal PLAY dibuka, dan baru dianimasikan MUNCUL lagi setelah modal
+   tertutup & cover sudah kembali. Memakai WAAPI + properti individual (opacity/scale/translate)
+   supaya tidak bentrok dengan transform bawaan tiap label (rotate stamp, bob tombol play). */
+let cpLblCard = null, cpLblHow = 'no';
+const cpLblOut = [], cpLblIn = [];
+const CP_LBL_SEL = '.daily-badge, .song-treasure, .song-stamp, .song-best, .card-play-btn';
+function cpLabelEls(card) { return card ? Array.prototype.slice.call(card.querySelectorAll(CP_LBL_SEL)) : []; }
+function cpLabelsReset() { mdlCancel(cpLblOut); mdlCancel(cpLblIn); cpLblCard = null; }
+function cpLabelsHide(song) {
+  cpLabelsReset();
+  const card = cpSourceCard(song);
+  if (!card) return;
+  cpLblCard = card;
+  const quick = mdlReduced();
+  cpLabelEls(card).forEach((el, i) => {
+    mdlAnimate(cpLblOut, el, [
+      { opacity: 1, scale: '1', translate: '0px 0px' },
+      { opacity: 0, scale: '.55', translate: '0px 8px' },
+    ], { duration: quick ? 1 : 260, delay: quick ? 0 : i * 45, easing: 'cubic-bezier(.4, 0, .9, .5)', fill: 'forwards' });
+  });
+}
+function cpLabelsShow(animate) {
+  const card = cpLblCard;
+  mdlCancel(cpLblOut);
+  cpLblCard = null;
+  if (!card || !animate || mdlReduced()) return;
+  cpLabelEls(card).forEach((el, i) => {
+    mdlAnimate(cpLblIn, el, [
+      { opacity: 0, scale: '.5', translate: '0px 10px' },
+      { opacity: 1, scale: '1', translate: '0px 0px' },
+    ], { duration: 520, delay: 40 + i * 85, easing: 'cubic-bezier(.34, 1.35, .5, 1)', fill: 'backwards' });
+  });
+}
 /* Bar kartu di bagian bawah layar (#squad-bar) dikecualikan dari backdrop modal (blur + gelap),
    jadi kartunya tetap jelas. Tinggi bar dikirim ke CSS lewat variabel --cp-sq-h. */
 function cpSyncSquad() {
-  let h = 0, ov = 0, tl = 0, tr = 0;
+  /* Mask SVG: seluruh layar TERLIHAT (kena blur + gelap) kecuali bentuk bar kartu dan pil tag
+     "TEAM +%" yang menonjol di atasnya -> keduanya tetap tajam & terang, tanpa tepi terpotong. */
+  let mask = 'none';
   try {
     const bar = document.getElementById('squad-bar');
-    if (bar && bar.classList.contains('show')) {
+    const o = cpBackdrop.getBoundingClientRect();
+    if (bar && bar.classList.contains('show') && o.width > 0 && o.height > 0) {
       const r = bar.getBoundingClientRect();
-      if (r.height > 0 && r.bottom > 0) {
-        h = Math.max(0, Math.round(window.innerHeight - r.top));
-        /* Tag "TEAM +%" menonjol ke atas dari tepi atas bar: hanya area tag itu yang ikut dikecualikan */
+      if (r.height > 0 && r.bottom > 0 && r.top < o.bottom) {
+        const W = o.width, H = o.height, f = (n) => Number(n.toFixed(2));
+        const top = Math.floor(r.top - o.top);
+        let holes = '<rect x="0" y="' + top + '" width="' + f(W) + '" height="' + f(Math.max(0, H - top + 2)) + '"/>';
         const tg = bar.querySelector('.sq-tag');
         if (tg) {
           const t = tg.getBoundingClientRect();
           if (t.width > 0 && t.height > 0 && t.top < r.top) {
-            ov = Math.ceil(r.top - t.top) + 4;
-            tl = Math.max(0, Math.floor(t.left) - 4);
-            tr = Math.min(window.innerWidth, Math.ceil(t.right) + 4);
+            const pad = 1, cs = getComputedStyle(tg);
+            const rad = Math.min(parseFloat(cs.borderTopLeftRadius) || 0, t.height / 2) + pad;
+            holes += '<rect x="' + f(t.left - o.left - pad) + '" y="' + f(t.top - o.top - pad) + '" width="' + f(t.width + pad * 2) +
+              '" height="' + f(t.height + pad * 2) + '" rx="' + f(rad) + '" ry="' + f(rad) + '"/>';
           }
         }
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + f(W) + '" height="' + f(H) + '" viewBox="0 0 ' + f(W) + ' ' + f(H) + '">' +
+          '<defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="' + f(W) + '" height="' + f(H) + '">' +
+          '<rect width="' + f(W) + '" height="' + f(H) + '" fill="#fff"/><g fill="#000">' + holes + '</g></mask></defs>' +
+          '<rect width="' + f(W) + '" height="' + f(H) + '" fill="#000" mask="url(#m)"/></svg>';
+        mask = 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
       }
     }
-  } catch (e) {  }
-  const st = confirmEl.style;
-  st.setProperty('--cp-sq-h', h + 'px');
-  st.setProperty('--cp-tag-ov', ov + 'px');
-  st.setProperty('--cp-tag-l', tl + 'px');
-  st.setProperty('--cp-tag-rw', Math.max(0, window.innerWidth - tr) + 'px');
+  } catch (e) { mask = 'none'; }
+  confirmEl.style.setProperty('--cp-mask', mask);
 }
 window.addEventListener('resize', () => { if (cpState === 'open') cpSyncSquad(); });
+(function cpWatchSquad() {
+  const bar = document.getElementById('squad-bar');
+  if (!bar || !('ResizeObserver' in window)) return;
+  const sync = () => { if (cpState === 'open') cpSyncSquad(); };
+  new ResizeObserver(sync).observe(bar);
+  bar.addEventListener('animationend', sync);
+  bar.addEventListener('transitionend', sync);
+})();
 const cpAngleOf = (t) => {
   const m = t && t !== 'none' ? String(t).match(/matrix\(([^)]+)\)/) : null;
   if (!m) return 0;
@@ -5895,10 +6841,11 @@ function askPlay(song) {
   cpImg.removeAttribute('src');
   if (song.cover) cpImg.src = song.cover;
   cpRestoreSource();
+  cpLabelsHide(song);
   { const sc0 = cpSourceCard(song), si = sc0 && sc0.querySelector('.song-cover img'); if (si && si.complete && si.naturalWidth) cpImg.style.display = 'block'; }
   confirmEl.classList.remove('out', 'behind');
-  cpSyncSquad();
   confirmEl.classList.add('show');
+  cpSyncSquad();
   cpState = 'open';
   try { ensureAudio(); UI_SND.ask(); } catch (e) {  }
   cpPlayIn(song);
@@ -5908,16 +6855,24 @@ function askPlay(song) {
 function cpFinishClose() {
   clearTimeout(cpTimer); clearTimeout(cpTimer2);
   mdlCancel(cpAnims);
+  const cvBack = cpHiddenCover;
   cpRestoreSource();
   confirmEl.classList.remove('show', 'out', 'behind');
   confirmEl.inert = false;
   cpState = 'closed';
+  /* Setelah YES, cover kartu lagu di menu tidak boleh "pop" tiba-tiba: dimunculkan halus
+     (di belakang layar lineup / permainan), lalu label menyusul. */
+  if (cpLblHow === 'yes' && cvBack && !mdlReduced()) {
+    mdlAnimate(cpLblIn, cvBack, [{ opacity: 0 }, { opacity: 1 }], { duration: 480, delay: 80, easing: 'ease-out', fill: 'backwards' });
+  }
+  cpLabelsShow(true);
 }
 
 // how: 'no' (kembali ke kartu lagu) | 'yes' (lanjut main)
 function closeConfirm(how) {
   if (cpState !== 'open') return;
   cpState = 'closing';
+  cpLblHow = how;
   const song = confirmSong;
   confirmSong = null;
   clearTimeout(cpTimer);
@@ -5931,17 +6886,33 @@ function closeConfirm(how) {
     dur = 130;
     mdlAnimate(L, confirmEl, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' });
   } else if (how === 'yes') {
-    dur = 280;
-    mdlAnimate(L, cpBackdrop, [{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-in', fill: 'forwards' });
+    /* Tombol PLAY ditekan: modal TIDAK langsung hilang. Urutannya (kebalikan animasi masuk):
+       tombol & label turun memudar satu per satu -> piringan hitam masuk kembali ke balik cover
+       -> cover "naik" sedikit lalu tenggelam halus bersama kartu & backdrop. Layar permainan baru
+       dimulai di tengah animasi (lihat cpScheduleProceed) sehingga terasa menyatu. */
+    dur = 760;
+    kids.slice().reverse().forEach((k, i) => mdlAnimate(L, k, [
+      { opacity: 1, transform: 'translateY(0)' },
+      { opacity: 0, transform: 'translateY(10px)' },
+    ], { duration: 260, delay: i * 45, easing: 'cubic-bezier(.4, 0, .9, .5)', fill: 'forwards' }));
+    mdlAnimate(L, cpX, [
+      { opacity: 1, transform: 'scale(1) rotate(0deg)' },
+      { opacity: 0, transform: 'scale(.4) rotate(90deg)' },
+    ], { duration: 300, delay: 60, easing: mdlEaseIn, fill: 'forwards' });
+    mdlAnimate(L, cpVinyl, [
+      { opacity: 1, transform: 'translateX(0) scale(1)' },
+      { opacity: 0, transform: 'translateX(-46%) scale(.84)' },
+    ], { duration: 460, delay: 120, easing: mdlEaseSoft, fill: 'forwards' });
+    mdlAnimate(L, cpCover, [
+      { opacity: 1, scale: '1' },
+      { opacity: 1, scale: '1.07', offset: .3 },
+      { opacity: 0, scale: '.92' },
+    ], { duration: 560, delay: 200, easing: mdlEaseSoft, fill: 'forwards' });
     mdlAnimate(L, cpBg, [
-      { opacity: 1, transform: 'scale(1)' },
-      { opacity: 0, transform: 'scale(1.06)' },
-    ], { duration: 260, easing: mdlEaseIn, fill: 'forwards' });
-    mdlAnimate(L, cpStageEl(), [
-      { opacity: 1, transform: 'scale(1)' },
-      { opacity: 0, transform: 'scale(1.12)' },
-    ], { duration: 260, easing: mdlEaseIn, fill: 'forwards' });
-    kids.concat([cpX]).forEach(k => mdlAnimate(L, k, [{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }));
+      { opacity: 1, transform: 'translateY(0) scale(1)' },
+      { opacity: 0, transform: 'translateY(16px) scale(.95)' },
+    ], { duration: 480, delay: 200, easing: 'cubic-bezier(.4, 0, .8, .5)', fill: 'forwards' });
+    mdlAnimate(L, cpBackdrop, [{ opacity: 1 }, { opacity: 0 }], { duration: 520, delay: 180, easing: 'ease-in-out', fill: 'forwards' });
   } else {
     dur = 760;
     const to = cpSourceRect(song);
@@ -5973,9 +6944,16 @@ function closeConfirm(how) {
   cpTimer = setTimeout(cpFinishClose, dur + 40);
 }
 function cpStageEl() { return cpCover.parentNode; }
+/* Mulai lagu / buka lineup di tengah animasi keluar modal (bukan sebelum animasi), supaya
+   menu di belakang modal tidak lenyap mendadak selagi modal masih memudar. */
+let cpProceedTimer = 0;
+function cpScheduleProceed(song) {
+  clearTimeout(cpProceedTimer);
+  cpProceedTimer = setTimeout(() => { cpProceedTimer = 0; proceedSong(song); }, mdlReduced() ? 0 : 400);
+}
 function denyPlay() { if (cpState !== 'open') return; try { ensureAudio(); UI_SND.no(); } catch (e) {  } closeConfirm('no'); }
 
-cpYes.addEventListener('click', () => { const s = confirmSong; if (!s || cpState !== 'open') return; closeConfirm('yes'); proceedSong(s); });
+cpYes.addEventListener('click', () => { const s = confirmSong; if (!s || cpState !== 'open') return; closeConfirm('yes'); cpScheduleProceed(s); });
 cpNo.addEventListener('click', () => closeConfirm('no'));
 cpX.addEventListener('click', () => closeConfirm('no'));
 confirmEl.addEventListener('click', (e) => { if (e.target === confirmEl || e.target === cpBackdrop) denyPlay(); });
@@ -6164,73 +7142,128 @@ results.addEventListener('click', (e) => {
   if (hsView && (e.target === results || e.target === hsBackdrop)) closeHighScoreView();
 });
 
+const OI = (d) => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="' + d + '"/></svg>';
+const OPT_ICONS = {
+  gear: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
+  volume: 'M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.47 4.47 0 0 0 2.5-4zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z',
+  bolt: 'M7 2v11h3v9l7-12h-4l4-8z',
+  rocket: 'M13 2.05v3.03c3.39.49 6 3.39 6 6.92 0 .9-.18 1.75-.48 2.54l2.6 1.53c.56-1.24.88-2.62.88-4.07 0-5.18-3.95-9.45-9-9.95zM12 19c-3.87 0-7-3.13-7-7 0-3.53 2.61-6.43 6-6.92V2.05c-5.06.5-9 4.76-9 9.95 0 5.52 4.47 10 9.99 10 3.31 0 6.24-1.61 8.06-4.09l-2.6-1.53A6.95 6.95 0 0 1 12 19z',
+  vib: 'M0 15h2V9H0v6zm3 2h2V7H3v10zm19-8v6h2V9h-2zm-3 8h2V7h-2v10zM16.5 3h-9C6.67 3 6 3.67 6 4.5v15c0 .83.67 1.5 1.5 1.5h9c.83 0 1.5-.67 1.5-1.5v-15c0-.83-.67-1.5-1.5-1.5zM16 19H8V5h8v14z',
+  kb: 'M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z',
+  skip: 'M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z',
+  save: 'M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z',
+  down: 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
+  up: 'M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z',
+};
 const optionEl = document.createElement('div');
 optionEl.id = 'option-overlay';
 optionEl.innerHTML = `
   <div class="opt-card" role="dialog" aria-modal="true" aria-labelledby="opt-title">
     <div class="tape-top"></div>
-    <div class="opt-title" id="opt-title">OPTION</div>
-    <div class="opt-row">
-      <label class="opt-label" for="opt-music">Music</label>
-      <input id="opt-music" type="range" min="0" max="100" step="5">
-      <output class="opt-val" id="opt-music-v"></output>
+    <button type="button" class="opt-x" aria-label="Close">${Icon.svg('close')}</button>
+    <div class="opt-head">
+      <span class="opt-gear">${OI(OPT_ICONS.gear)}</span>
+      <div class="opt-head-t"><div class="opt-title" id="opt-title">OPTION</div><div class="opt-sub">Tune the game to your style</div></div>
     </div>
-    <div class="opt-row">
-      <label class="opt-label" for="opt-sfx">Effects</label>
-      <input id="opt-sfx" type="range" min="0" max="100" step="5">
-      <output class="opt-val" id="opt-sfx-v"></output>
-    </div>
-    <div class="opt-row">
-      <label class="opt-label" for="opt-speed">Note Speed</label>
-      <input id="opt-speed" type="range" min="${SPEED_MIN}" max="${SPEED_MAX}" step="${SPEED_STEP}">
-      <output class="opt-val" id="opt-speed-v"></output>
-    </div>
-    <div class="opt-row" id="opt-extra-row">
-      <label class="opt-label" for="opt-extra">Extra Speed</label>
-      <input id="opt-extra" type="range" min="0" max="${EXTRA_MAX}" step="${EXTRA_STEP}">
-      <output class="opt-val" id="opt-extra-v"></output>
-    </div>
-    <div class="opt-speed-demo" id="opt-speed-demo" aria-hidden="true">
-      <div class="osd-lanes"><i></i><i></i><i></i></div>
-      <div class="osd-line"></div>
-      <div class="osd-note n1"></div>
-      <div class="osd-note n2"></div>
-    </div>
-    <div class="opt-hint opt-speed-hint">Higher = notes fall faster (timing and score stay the same).</div>
-    <div class="opt-row" id="opt-vib-row">
-      <span class="opt-label">Vibration</span>
-      <button type="button" class="opt-toggle" id="opt-vib" role="switch"></button>
-    </div>
-    <div class="opt-row">
-      <span class="opt-label">Graphics</span>
-      <button type="button" class="opt-toggle" id="opt-gfx" role="switch"></button>
-    </div>
-    <div class="opt-hint">Graphics ON adds beat glow, lane beams, screen shake and more particles. It can lag on phones.</div>
-    <div id="opt-keys-block">
-      <div class="opt-row">
-        <span class="opt-label">Keys</span>
-        <div class="opt-keys" id="opt-keys">
-          <button type="button" class="opt-key" data-lane="0"></button>
-          <button type="button" class="opt-key" data-lane="1"></button>
-          <button type="button" class="opt-key" data-lane="2"></button>
-          <button type="button" class="opt-key" data-lane="3"></button>
+    <div class="opt-body">
+      <div class="opt-col">
+      <section class="opt-sec" style="--sc:#ff6ba6;--i:0">
+        <h4 class="opt-sec-t"><span>AUDIO</span></h4>
+        <div class="opt-row">
+          <span class="opt-ico" style="--ic:#ff8fb0">${Icon.svg('note')}</span>
+          <label class="opt-label" for="opt-music">Music</label>
+          <input id="opt-music" type="range" min="0" max="100" step="5">
+          <output class="opt-val" id="opt-music-v"></output>
         </div>
+        <div class="opt-row">
+          <span class="opt-ico" style="--ic:#ffb84a">${OI(OPT_ICONS.volume)}</span>
+          <label class="opt-label" for="opt-sfx">Effects</label>
+          <input id="opt-sfx" type="range" min="0" max="100" step="5">
+          <output class="opt-val" id="opt-sfx-v"></output>
+        </div>
+      </section>
+      <section class="opt-sec" style="--sc:#4aa8e8;--i:1">
+        <h4 class="opt-sec-t"><span>GAMEPLAY</span></h4>
+        <div class="opt-row">
+          <span class="opt-ico" style="--ic:#6cc4ff">${OI(OPT_ICONS.bolt)}</span>
+          <label class="opt-label" for="opt-speed">Note Speed</label>
+          <input id="opt-speed" type="range" min="${SPEED_MIN}" max="${SPEED_MAX}" step="${SPEED_STEP}">
+          <output class="opt-val" id="opt-speed-v"></output>
+        </div>
+        <div class="opt-row" id="opt-extra-row">
+          <span class="opt-ico" style="--ic:#9a8cff">${OI(OPT_ICONS.rocket)}</span>
+          <label class="opt-label" for="opt-extra">Extra Speed</label>
+          <input id="opt-extra" type="range" min="0" max="${EXTRA_MAX}" step="${EXTRA_STEP}">
+          <output class="opt-val" id="opt-extra-v"></output>
+        </div>
+        <div class="opt-speed-demo" id="opt-speed-demo" aria-hidden="true">
+          <span class="osd-tag">PREVIEW</span>
+          <div class="osd-lanes"><i></i><i></i><i></i></div>
+          <div class="osd-line"></div>
+          <div class="osd-note n1"></div>
+          <div class="osd-note n2"></div>
+        </div>
+        <div class="opt-hint opt-speed-hint">Higher = notes fall faster (timing and score stay the same).</div>
+      </section>
+      <section class="opt-sec" style="--sc:#c39bff;--i:3">
+        <h4 class="opt-sec-t"><span>CARD PACKS</span></h4>
+        <div class="opt-row" id="opt-skip-row">
+          <span class="opt-ico" style="--ic:#c9a8ff">${OI(OPT_ICONS.skip)}</span>
+          <span class="opt-label">Skip Pack Animation</span>
+          <button type="button" class="opt-toggle" id="opt-skip" role="switch"></button>
+        </div>
+        <div class="opt-hint">ON = opening a pack shows all your cards at once, with no ripping or one-by-one reveal. OFF = the normal opening (you can still tap Skip while it plays).</div>
+      </section>
       </div>
-      <div class="opt-hint opt-keys-hint"><span id="opt-keys-msg">PC only. Click a lane, then press the key you want.</span><button type="button" class="opt-toggle opt-keys-reset" id="opt-keys-reset">RESET</button></div>
+      <div class="opt-col">
+      <section class="opt-sec" style="--sc:#3cb54a;--i:2">
+        <h4 class="opt-sec-t"><span>DISPLAY &amp; FEEL</span></h4>
+        <div class="opt-row" id="opt-vib-row">
+          <span class="opt-ico" style="--ic:#7fdc8a">${OI(OPT_ICONS.vib)}</span>
+          <span class="opt-label">Vibration</span>
+          <button type="button" class="opt-toggle" id="opt-vib" role="switch"></button>
+        </div>
+        <div class="opt-row">
+          <span class="opt-ico" style="--ic:#ffd23f">${Icon.svg('sparkle')}</span>
+          <span class="opt-label">Graphics</span>
+          <button type="button" class="opt-toggle" id="opt-gfx" role="switch"></button>
+        </div>
+        <div class="opt-hint">Graphics ON adds beat glow, lane beams, screen shake and more particles. It can lag on phones.</div>
+      </section>
+      <section class="opt-sec" id="opt-keys-block" style="--sc:#ff9a3c;--i:4">
+        <h4 class="opt-sec-t"><span>CONTROLS</span></h4>
+        <div class="opt-row">
+          <span class="opt-ico" style="--ic:#ffb36b">${OI(OPT_ICONS.kb)}</span>
+          <span class="opt-label">Keys</span>
+          <div class="opt-keys" id="opt-keys">
+            <button type="button" class="opt-key" data-lane="0"></button>
+            <button type="button" class="opt-key" data-lane="1"></button>
+            <button type="button" class="opt-key" data-lane="2"></button>
+            <button type="button" class="opt-key" data-lane="3"></button>
+          </div>
+        </div>
+        <div class="opt-hint opt-keys-hint"><span id="opt-keys-msg">PC only. Click a lane, then press the key you want.</span><button type="button" class="opt-toggle opt-keys-reset" id="opt-keys-reset">RESET</button></div>
+      </section>
+      <section class="opt-sec" style="--sc:#7a6a80;--i:5">
+        <h4 class="opt-sec-t"><span>SAVE DATA</span></h4>
+        <div class="opt-hint opt-save-hint">Move your progress to another device. Your cards and best scores. Points, Daily rewards and the Daily Pack timer stay on this device.</div>
+        <div class="opt-save-btns">
+          <button type="button" class="opt-sbtn" id="opt-save-export">${OI(OPT_ICONS.down)}<span>EXPORT PROGRESS</span></button>
+          <button type="button" class="opt-sbtn alt" id="opt-save-import">${OI(OPT_ICONS.up)}<span>IMPORT PROGRESS</span></button>
+          <input type="file" id="opt-save-file" accept=".json,application/json,text/plain" style="display:none">
+        </div>
+        <div class="opt-hint opt-save-msg" id="opt-save-msg" aria-live="polite"></div>
+      </section>
+      </div>
     </div>
-    <div class="opt-hint" style="margin-top:10px"><b>SAVE DATA</b> &mdash; Move your progress to another device. Your cards and best scores. Points, Daily rewards and the Daily Pack timer stay on this device.</div>
-    <div class="opt-row" style="flex-wrap:wrap;gap:6px;justify-content:center">
-      <button type="button" class="opt-toggle" id="opt-save-export">EXPORT PROGRESS</button>
-      <button type="button" class="opt-toggle" id="opt-save-import">IMPORT PROGRESS</button>
-      <input type="file" id="opt-save-file" accept=".json,application/json,text/plain" style="display:none">
-    </div>
-    <div class="opt-hint" id="opt-save-msg" aria-live="polite"></div>
-    <button type="button" class="gif-btn opt-done"><span class="back-pill option-pill">DONE</span></button>
+    <div class="opt-foot"><button type="button" class="gif-btn opt-done"><span class="back-pill option-pill">DONE</span></button></div>
   </div>`;
 document.body.appendChild(optionEl);
 const optMusic = optionEl.querySelector('#opt-music'), optMusicV = optionEl.querySelector('#opt-music-v');
 const optSfx = optionEl.querySelector('#opt-sfx'), optSfxV = optionEl.querySelector('#opt-sfx-v');
-const optVib = optionEl.querySelector('#opt-vib'), optGfx = optionEl.querySelector('#opt-gfx');
+const optVib = optionEl.querySelector('#opt-vib'), optGfx = optionEl.querySelector('#opt-gfx'), optSkip = optionEl.querySelector('#opt-skip');
+const optRanges = [optionEl.querySelector('#opt-music'), optionEl.querySelector('#opt-sfx'), optionEl.querySelector('#opt-speed'), optionEl.querySelector('#opt-extra')];
+function paintRange(el) { const lo = Number(el.min) || 0, hi = Number(el.max) || 100; el.style.setProperty('--fill', (hi > lo ? (Number(el.value) - lo) / (hi - lo) * 100 : 0).toFixed(1) + '%'); }
 const optSpeed = optionEl.querySelector('#opt-speed'), optSpeedV = optionEl.querySelector('#opt-speed-v');
 const optExtra = optionEl.querySelector('#opt-extra'), optExtraV = optionEl.querySelector('#opt-extra-v'), optExtraRow = optionEl.querySelector('#opt-extra-row');
 const speedDemo = optionEl.querySelector('#opt-speed-demo'), speedDemoNotes = speedDemo.querySelectorAll('.osd-note');
@@ -6304,6 +7337,7 @@ function syncExtra() {
   optExtraRow.classList.toggle('off', !on);
   optExtra.value = OPT.extra;
   optExtraV.textContent = OPT.extra.toFixed(1);
+  paintRange(optExtra);
 }
 function syncOptions() {
   syncKeys();
@@ -6311,7 +7345,8 @@ function syncOptions() {
   optSfx.value = Math.round(OPT.sfx * 100); optSfxV.textContent = Math.round(OPT.sfx * 100) + '%';
   optSpeed.value = OPT.speed; optSpeedV.textContent = OPT.speed.toFixed(1);
   syncExtra();
-  for (const [b, on] of [[optVib, OPT.vib], [optGfx, OPT.gfx]]) { b.setAttribute('aria-checked', on ? 'true' : 'false'); b.textContent = on ? 'ON' : 'OFF'; }
+  for (const [b, on] of [[optVib, OPT.vib], [optGfx, OPT.gfx], [optSkip, OPT.skipPack]]) { b.setAttribute('aria-checked', on ? 'true' : 'false'); b.textContent = on ? 'ON' : 'OFF'; }
+  optRanges.forEach(paintRange);
 }
 function openOptions() {
   syncOptions();
@@ -6324,6 +7359,8 @@ function closeOptions() { cancelRebind(); optionEl.classList.remove('show'); sto
 
 document.getElementById('option-btn').addEventListener('click', openOptions);
 optionEl.querySelector('.opt-done').addEventListener('click', closeOptions);
+optionEl.querySelector('.opt-x').addEventListener('click', closeOptions);
+optRanges.forEach((r) => r.addEventListener('input', () => paintRange(r)));
 optionEl.addEventListener('click', (e) => { if (e.target === optionEl) closeOptions(); });
 
 const SAVE_PREFIX = 'jeketi.';
@@ -6454,9 +7491,11 @@ optExtra.addEventListener('input', () => {
 optSfx.addEventListener('change', () => { try { ensureAudio(); UI_SND.chip(1); } catch (e) {  } });
 optVib.addEventListener('click', () => { OPT.vib = !OPT.vib; saveOpt(); syncOptions(); if (OPT.vib) buzz(30); });
 optGfx.addEventListener('click', () => { OPT.gfx = !OPT.gfx; saveOpt(); syncOptions(); applyGfx(); });
+optSkip.addEventListener('click', () => { OPT.skipPack = !OPT.skipPack; saveOpt(); syncOptions(); });
 
 document.addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  if (exitBusy) { if (e.code === 'Escape' || e.code === 'Space' || e.code.indexOf('Arrow') === 0) e.preventDefault(); return; }
 
   if (hsView) {
     if (e.code === 'Escape') { e.preventDefault(); closeHighScoreView(); }

@@ -185,22 +185,31 @@
     const words = textFor(lastId);
     if (!Array.isArray(drops)) drops = [drops];
     const n = drops.length;
+    const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
     const ov = document.createElement('div');
     ov.id = 'tz';
     if (n > 1) ov.classList.add('multi');
     ov.style.setProperty('--n', n);
+    // Peti dibuat 2 lapis (belakang: tutup + rongga, depan: badan) supaya kartu bisa
+    // naik DARI DALAM peti: kartu berada di antara kedua lapis dan dipotong di bibir peti.
     ov.innerHTML =
       '<div class="tz-title"></div>' +
-      '<div class="tz-stage"><div class="tz-glow"></div><div class="tz-card"></div>' +
-        '<div class="tz-chest"><div class="tz-body"></div><div class="tz-lid"></div></div></div>' +
+      '<div class="tz-stage">' +
+        '<div class="tz-glow"></div>' +
+        '<div class="tz-chest tz-cb"><div class="tz-in"></div><div class="tz-lid"></div></div>' +
+        '<div class="tz-beam"></div>' +
+        '<div class="tz-card"></div>' +
+        '<div class="tz-chest tz-cf"><div class="tz-body"><i class="tz-seam"></i></div></div>' +
+      '</div>' +
       '<div class="tz-info"></div><button type="button" class="tz-accept"></button><div class="cv-burst"></div>';
     document.body.appendChild(ov);
     ov.querySelector('.tz-title').textContent = words.found + '!';
     ov.querySelector('.tz-accept').textContent = words.button;
     Cards.enableTilt(ov);
     const q = (sel) => ov.querySelector(sel);
-    const stage = q('.tz-stage'), chest = q('.tz-chest'), glow = q('.tz-glow'), cardBox = q('.tz-card'),
-          title = q('.tz-title'), info = q('.tz-info'), btn = q('.tz-accept'), fx = q('.cv-burst');
+    const stage = q('.tz-stage'), cb = q('.tz-cb'), cf = q('.tz-cf'), glow = q('.tz-glow'), beam = q('.tz-beam'),
+          cardBox = q('.tz-card'), title = q('.tz-title'), info = q('.tz-info'), btn = q('.tz-accept'), fx = q('.cv-burst');
+    const parts = [cb, cf];
 
     const cards = drops.map(d => {
       const c = Cards.makeCard(d.m, d.t, true);
@@ -215,32 +224,150 @@
     btn.style.visibility = 'hidden';
     cardBox.style.opacity = 0;
 
+    const best = drops.reduce((a, d) => (Cards.TIERS.indexOf(d.t) > Cards.TIERS.indexOf(a.t) ? d : a), drops[0]);
+    const cols = BURST_COLORS[best.t.id];
+
+    // ---- Geometri (dihitung dari layout, tidak terpengaruh transform) ----
+    const sr = stage.getBoundingClientRect();
+    const chW = cf.offsetWidth, chH = cf.offsetHeight;
+    const cx = sr.left + sr.width / 2;
+    const cy = sr.top + sr.height * 0.70;                 // sama dengan `top: 70%` di CSS
+    const rim = cy + chH / 2 - chH * 0.58 + 2;            // garis bibir peti (tepi atas badan)
+    const rects = cards.map(c => c.getBoundingClientRect());
+
+    // Kartu dipotong di bibir peti: bagian di bawah garis ini tidak terlihat (= di dalam peti).
+    if (!calm) cardBox.style.clipPath = `inset(-9999px -9999px ${Math.max(0, sr.bottom - rim)}px -9999px)`;
+    beam.style.left = (cx - sr.left) + 'px';
+    beam.style.bottom = (sr.bottom - rim) + 'px';
+
     let ready = false, closed = false;
     const timers = [];
     const at = (ms, fn) => timers.push(setTimeout(fn, ms));
 
-    at(180, () => snd('deal'));
-    at(520, () => chest.classList.add('shake'));
-    at(950, () => { chest.classList.add('open'); snd('flip'); });
-    at(1200, () => {
-      const r = stage.getBoundingClientRect();
-      fx.style.left = (r.left + r.width / 2) + 'px';
-      fx.style.top = (r.top + r.height / 2) + 'px';
+    // ---- Efek kecil ----
+    function sparks(x, y, count, spreadX, lift) {
+      if (calm) return;
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement('i');
+        const col = cols[i % cols.length];
+        p.className = 'tz-spark';
+        p.style.left = x + 'px'; p.style.top = y + 'px';
+        p.style.width = p.style.height = (4 + Math.random() * 6).toFixed(1) + 'px';
+        p.style.background = col; p.style.boxShadow = '0 0 10px ' + col;
+        ov.appendChild(p);
+        const dx = (Math.random() - .5) * spreadX, up = lift * (.45 + Math.random() * .75);
+        const a = p.animate([
+          { translate: '0 0', scale: '1', opacity: 1 },
+          { translate: `${(dx * .6).toFixed(0)}px ${(-up).toFixed(0)}px`, scale: String(.6 + Math.random() * .8), opacity: 1, offset: .55 },
+          { translate: `${dx.toFixed(0)}px ${(-up * .55).toFixed(0)}px`, scale: '0', opacity: 0 },
+        ], { duration: 900 + Math.random() * 700, delay: Math.random() * 200, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' });
+        a.onfinish = () => p.remove();
+      }
+    }
+    function flash(x, y) {
+      if (calm) return;
+      const f = document.createElement('div');
+      f.className = 'tz-flash';
+      f.style.setProperty('--fx', x + 'px'); f.style.setProperty('--fy', y + 'px');
+      ov.appendChild(f);
+      f.animate([{ opacity: 0 }, { opacity: 1, offset: .18 }, { opacity: 0 }], { duration: 650, easing: 'ease-out' }).onfinish = () => f.remove();
+    }
+    function ring() {
+      if (calm) return;
+      const r = document.createElement('i');
+      r.className = 'tz-ring';
+      r.style.left = (cx - sr.left) + 'px'; r.style.top = (rim - sr.top) + 'px';
+      r.style.width = (chW * .9) + 'px'; r.style.height = (chW * .26) + 'px';
+      stage.appendChild(r);
+      r.animate([{ scale: '.35', opacity: 1 }, { scale: '2.3', opacity: 0 }],
+        { duration: 750, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => r.remove();
+    }
+
+    // ---- Timeline ----
+    const T_DROP = 180, T_SHAKE = 720, T_OPEN = 1250, T_RISE = 1330;
+    const D = 1400, STAG = 70;                                           // durasi naik + jeda antar kartu
+    const T_REL = T_RISE + Math.round(D * .43) + (n - 1) * STAG;         // kartu sudah di atas peti -> lepas potongan
+    const T_LAND = T_RISE + Math.round(D * .88) + (n - 1) * STAG;        // kartu mendarat di posisi akhir
+    const T_READY = T_LAND + 420;
+
+    at(T_DROP, () => snd('deal'));
+
+    // 1) Peti bergetar, celah tutup mulai bersinar
+    at(T_SHAKE, () => {
+      parts.forEach(p => p.classList.add('shake'));
+      stage.classList.add('charge');
+    });
+
+    // 2) Tutup terbuka: kilatan cahaya, cincin, percikan, sorot cahaya ke atas
+    at(T_OPEN, () => {
+      snd('flip');
+      stage.classList.remove('charge'); stage.classList.add('go');
+      parts.forEach(p => p.classList.add('open'));
+      if (calm) return;
+      parts.forEach(p => p.animate([
+        { transform: 'none' }, { transform: 'scale(1.06, .93)', offset: .35 }, { transform: 'none' },
+      ], { duration: 380, easing: 'ease-out' }));
+      flash(cx, rim);
+      ring();
+      sparks(cx, rim - 4, ({ C: 8, B: 10, A: 14, S: 20, SS: 26 }[best.t.id] || 10), chW * 1.1, chW * 1.1);
+      beam.animate([
+        { scale: '.55 0', opacity: 0 },
+        { scale: '1 1', opacity: .9, offset: .4 },
+        { scale: '1 1', opacity: .85 },
+      ], { duration: 800, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'forwards' });
+    });
+
+    // 3) Kartu naik dari dalam peti, tertahan sebentar di atas, lalu meluncur ke depan
+    at(T_RISE, () => {
       cardBox.style.opacity = 1;
-      cardBox.animate([
-        { transform: 'translateY(14%) scale(.3)', opacity: 0 },
-        { transform: 'translateY(-8%) scale(1.06)', opacity: 1, offset: .7 },
+      if (calm) return;
+      const topSafe = 18;
+      cards.forEach((c, i) => {
+        const sp = i - (n - 1) / 2;
+        const fr = rects[i], w = fr.width, h = fr.height;
+        const fx0 = fr.left + w / 2, fy0 = fr.top + h / 2;
+        const s0 = .52;
+        const s1 = Math.max(.35, Math.min(.72, (rim - 5 - topSafe) / h));
+        const x0 = cx + sp * w * s0 * .5 - fx0, y0 = rim + 6 + h * s0 / 2 - fy0;
+        const x1 = cx + sp * w * s1 * 1.04 - fx0, y1 = rim - 5 - h * s1 / 2 - fy0;
+        const rot = (sp * 7 - (n === 1 ? 3 : 0)) + 'deg';
+        c.animate([
+          { translate: `${x0}px ${y0}px`, scale: s0, rotate: '0deg', easing: 'cubic-bezier(.22,.8,.3,1)' },
+          { translate: `${x1}px ${y1}px`, scale: s1, rotate: rot, offset: .40, easing: 'cubic-bezier(.4,0,.6,1)' },
+          { translate: `${x1}px ${y1 - 7}px`, scale: s1 * 1.02, rotate: rot, offset: .50, easing: 'cubic-bezier(.3,1.2,.45,1)' },
+          { translate: '0px 0px', scale: 1, rotate: '0deg' },
+        ], { duration: D, delay: i * STAG, fill: 'backwards' });
+      });
+    });
+
+    // 4) Kartu sudah bebas dari peti: potongan dilepas, kartu pindah ke depan, balik badan, peti tenggelam
+    at(T_REL, () => {
+      cardBox.style.clipPath = '';
+      cardBox.style.zIndex = 4;
+      cards.forEach((c, i) => setTimeout(() => c.classList.remove('flipped'), i * STAG));
+      sfx(best.t);
+      if (calm) {
+        parts.forEach(p => { p.style.opacity = 0; });
+        glow.style.opacity = .75;
+        title.classList.add('show');
+        return;
+      }
+      parts.forEach(p => p.animate([
         { transform: 'none', opacity: 1 },
-      ], { duration: 520, easing: 'cubic-bezier(.3,.9,.4,1)', fill: 'both' });
-      chest.animate([
-        { transform: 'none', opacity: 1 },
-        { transform: 'translateY(40%) scale(.9)', opacity: 0 },
-      ], { duration: 420, delay: 160, easing: 'ease-in', fill: 'forwards' });
-      glow.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: .55 }], { duration: 900, fill: 'forwards' });
-      cards.forEach(c => c.classList.remove('flipped'));
-      title.classList.add('show');
-      const best = drops.reduce((a, d) => (Cards.TIERS.indexOf(d.t) > Cards.TIERS.indexOf(a.t) ? d : a), drops[0]);
-      const cols = BURST_COLORS[best.t.id], cnt = ({ C: 10, B: 12, A: 16, S: 24, SS: 32 }[best.t.id] || 12);
+        { transform: 'translateY(55%) scale(.88)', opacity: 0 },
+      ], { duration: 650, delay: 40, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' }));
+      beam.animate([{ opacity: .85 }, { opacity: 0 }], { duration: 600, easing: 'ease-out', fill: 'forwards' });
+      glow.animate([{ opacity: 0, scale: '.5' }, { opacity: 1, scale: '1.08', offset: .5 }, { opacity: .75, scale: '1' }],
+        { duration: 1300, easing: 'ease-out', fill: 'forwards' });
+      at(T_REL + 220, () => title.classList.add('show'));
+    });
+
+    // 5) Mendarat: ledakan partikel + kartu melayang pelan
+    at(T_LAND, () => {
+      const r = stage.getBoundingClientRect();
+      const mx = r.left + r.width / 2, my = r.top + r.height / 2;
+      fx.style.left = mx + 'px'; fx.style.top = my + 'px';
+      const cnt = ({ C: 10, B: 12, A: 16, S: 24, SS: 32 }[best.t.id] || 12);
       fx.innerHTML = '';
       for (let i = 0; i < cnt; i++) {
         const p = document.createElement('i');
@@ -250,11 +377,17 @@
         fx.appendChild(p);
       }
       at(1100, () => { fx.innerHTML = ''; });
-      sfx(best.t);
+      if (calm) return;
+      cardBox.animate([{ translate: '0 0' }, { translate: '0 -7px' }, { translate: '0 0' }],
+        { duration: 2800, iterations: Infinity, easing: 'ease-in-out', delay: 350 });
     });
-    at(1700, () => {
-      info.style.visibility = ''; info.style.animation = 'tz-fade .3s ease-out';
-      btn.style.visibility = ''; btn.style.animation = 'tz-fade .3s ease-out';
+
+    at(T_READY, () => {
+      [info, btn].forEach((el, i) => {
+        el.style.visibility = '';
+        el.animate([{ opacity: 0, translate: '0 14px' }, { opacity: 1, translate: '0 0' }],
+          { duration: 480, delay: i * 110, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
+      });
       ready = true;
     });
 

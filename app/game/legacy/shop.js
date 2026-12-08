@@ -243,6 +243,7 @@
       ? '<div class="sh-title has-img"><img class="sh-title-img" src="images/shop.gif" alt="' + title + '" onerror="this.replaceWith(document.createTextNode(this.alt))"></div>'
       : '<div class="sh-title">' + title + '</div>';
     el.innerHTML = '<div class="sh-head"><button class="sh-back gif-btn" type="button" aria-label="Back"><span class="back-pill">BACK</span></button>' + titleHTML + '<div class="sh-pts"></div></div><div class="sh-body"></div>';
+    if (name === 'shop') el.querySelector('.sh-head').insertAdjacentHTML('afterend', '<div class="sh-awning" aria-hidden="true"><div class="sh-awn-top"></div><div class="sh-awn-fringe"></div><div class="sh-sign"><i></i><span>OPEN</span></div><div class="sh-sale">SPECIAL PACKS · FRESH TODAY</div></div>');
     root.appendChild(el);
     el.querySelector('.sh-back').addEventListener('click', () => { hide(); if (typeof showSongSelect === 'function') showSongSelect(); });
     return { el, body: el.querySelector('.sh-body'), pts: el.querySelector('.sh-pts') };
@@ -271,7 +272,11 @@
     if (window.Cards) Cards.hideScreen();
     if (menu) menu.style.display = 'none';
     if (main) main.style.display = 'none';
-    root.querySelectorAll('.sh-screen').forEach(el => el.classList.toggle('show', el.classList.contains('sh-' + name)));
+    root.querySelectorAll('.sh-screen').forEach(el => {
+      const on = el.classList.contains('sh-' + name);
+      if (on && !el.classList.contains('show')) { el.classList.add('sh-enter'); setTimeout(() => el.classList.remove('sh-enter'), 1800); }
+      el.classList.toggle('show', on);
+    });
     openName = name;
   }
   function hide() {
