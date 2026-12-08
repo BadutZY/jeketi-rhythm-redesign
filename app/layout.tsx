@@ -13,6 +13,7 @@ import "./styles/my-cards.css";
 import "./styles/pause-finish.css";
 import "./styles/gameplay.css";
 import "./styles/song-duration.css";
+import "./styles/intro-transitions.css";
 
 export const metadata: Metadata = {
   title: "JEKETI RHYTHM",
@@ -45,6 +46,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <head>
+        {/* Muat gambar layar judul lebih awal supaya intro tidak menunggu gambar */}
+        <link rel="preload" as="image" href="/images/title.gif" />
+        <link rel="preload" as="image" href="/images/play.gif" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link

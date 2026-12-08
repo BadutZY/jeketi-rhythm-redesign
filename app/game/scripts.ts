@@ -5,6 +5,7 @@
 // Folder public/ sekarang hanya berisi aset: images, music, charts, fonts.
 export const SCRIPTS = [
   "legacy/boot",
+  "legacy/transitions", // animasi transisi Title <-> Pick a Song   (app/game/legacy/transitions.js)
   "legacy/icons", //  ikon SVG bersama (global `Icon`), pengganti semua emoji   (app/game/legacy/icons.js)
   "data/members", //  daftar member + foto kartu   (app/game/data/members.js)
   "data/songs", //    daftar lagu                  (app/game/data/songs.js)
