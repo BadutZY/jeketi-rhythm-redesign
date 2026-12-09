@@ -284,9 +284,18 @@
   setInterval(refreshDot, 60000);
 
   const chip = document.querySelector('#menu-screen .menu-header .points-chip');
+  // Posisi chip TANPA efek transform/animasi (offset*), supaya animasi masuk header
+  // (translate / scale) tidak membuat tombol DAILY salah tempat dan menimpa chip poin.
+  function chipRect() {
+    const p = chip.offsetParent;
+    if (!p || !chip.offsetHeight) return chip.getBoundingClientRect();
+    const pr = p.getBoundingClientRect();
+    const left = pr.left + p.clientLeft + chip.offsetLeft, top = pr.top + p.clientTop + chip.offsetTop;
+    return { left, top, right: left + chip.offsetWidth, bottom: top + chip.offsetHeight, width: chip.offsetWidth, height: chip.offsetHeight };
+  }
   function place() {
     if (!btn || !chip) return;
-    const r = chip.getBoundingClientRect();
+    const r = chipRect();
     if (!r.height) return;
     btn.style.left = 'auto';
     btn.style.right = Math.max(0, document.documentElement.clientWidth - r.right) + 'px';

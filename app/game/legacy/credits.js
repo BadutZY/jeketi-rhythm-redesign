@@ -34,9 +34,18 @@
   });
   document.addEventListener('keydown', (e) => { if (e.code === 'Escape' && crOpen()) { e.preventDefault(); crScreen.classList.remove('show'); } });
 
+  // Posisi chip TANPA efek transform/animasi (offset*), supaya animasi masuk header
+  // (translate / scale) tidak membuat tombol CREDITS salah tempat dan menimpa chip poin.
+  function chipRect() {
+    const p = chip.offsetParent;
+    if (!p || !chip.offsetHeight) return chip.getBoundingClientRect();
+    const pr = p.getBoundingClientRect();
+    const left = pr.left + p.clientLeft + chip.offsetLeft, top = pr.top + p.clientTop + chip.offsetTop;
+    return { left, top, right: left + chip.offsetWidth, bottom: top + chip.offsetHeight, width: chip.offsetWidth, height: chip.offsetHeight };
+  }
   function placeCredits() {
     if (!chip) return;
-    const r = chip.getBoundingClientRect();
+    const r = chipRect();
     if (!r.height) return;
     crBtn.style.right = (document.documentElement.clientWidth - r.left + 10) + 'px';
     crBtn.style.top = (r.top + (r.height - crBtn.offsetHeight) / 2) + 'px';

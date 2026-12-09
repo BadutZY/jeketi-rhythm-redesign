@@ -88,9 +88,13 @@
   const $ = (id) => document.getElementById(id);
   const screen = $('cards-screen'), tabsEl = $('cards-tabs'), rowEl = $('cards-row');
   const progEl = $('cards-progress'), membersEl = $('cards-members'), toastEl = $('cards-toast'), openBtn = $('my-cards-btn');
-  let tab = MEMBERS[0].id;
+  const sheetEl = $('cards-sheet');
+  let team = TEAMS[0].id; // tim yang sedang dibuka
   let special = null; // null = tab tim | 'trainee' | 'other'
   const specialOf = () => SPECIAL_TABS.find(s => s.key === special) || null;
+  const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+  // tier tertinggi yang dimiliki member (indeks TIERS), -1 jika belum punya kartu apa pun
+  const topTier = (m) => { for (let i = TIERS.length - 1; i >= 0; i--) if (entry(m, TIERS[i])) return i; return -1; };
 
   const SPARKS = [[14, 18, 0], [84, 12, .6], [90, 60, 1.1], [10, 72, .3], [52, 90, .9]]
     .map(([x, y, d]) => `<span class="sp" style="left:${x}%;top:${y}%;animation-delay:${d}s">${Icon.svg('sparkle')}</span>`).join('');
@@ -153,137 +157,177 @@
     root.addEventListener('pointercancel', (e) => { const c = e.target.closest('.tcard'); if (c) reset(c); });
   }
 
-  function renderTabs() {
-    const cur = MEMBERS.find(x => x.id === tab) || MEMBERS[0];
+  // ======================================================================
+  //  TAB (tim + Trainee / Other)
+  //  Tombol dibuat SEKALI lalu hanya di-update (class, angka, bar progres), jadi
+  //  perpindahan tab halus: warna / bar progres bergerak dengan transisi CSS,
+  //  bukan dibuat ulang dari nol.
+  // ======================================================================
+  const tabEls = {};
+  const tabKeys = () => TEAMS.map(T => 'team:' + T.id).concat(SPECIAL_TABS.map(S => 'sp:' + S.key));
+  const curKey = () => (special ? 'sp:' + special : 'team:' + team);
+
+  function buildTabs() {
     tabsEl.innerHTML = '';
+    const mk = (key, color, label, isSpecial) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cards-tab' + (isSpecial ? ' cards-tab-special' : '');
+      b.style.setProperty('--tc', color);
+      b.innerHTML = `<span class="ct-name">${label}</span><small class="ct-n"></small><i class="ct-bar"><u></u></i>`;
+      b.addEventListener('click', () => selectTab(key));
+      tabsEl.appendChild(b);
+      tabEls[key] = b;
+    };
+    TEAMS.forEach(T => mk('team:' + T.id, T.color, 'Team ' + T.id, false));
+    SPECIAL_TABS.forEach(S => mk('sp:' + S.key, S.color, S.title, true));
+  }
+
+  function renderTabs() {
+    if (!tabsEl.children.length) buildTabs();
+    const ck = curKey();
     TEAMS.forEach(T => {
       const list = MEMBERS.filter(m => m.team === T.id);
       const n = list.reduce((s, m) => s + ownedCount(m), 0), tot = list.length * TIERS.length;
-      const isOn = !special && T.id === cur.team;
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'cards-tab' + (isOn ? ' on' : '') + (n === tot ? ' complete' : '') + (list.some(hasFresh) ? ' has-new' : '') + (list.some(canCombineMember) ? ' can-combine' : '');
-      b.style.setProperty('--tc', T.color);
-      b.style.setProperty('--p', tot ? (n / tot).toFixed(3) : '0');
-      b.innerHTML = `<span>Team ${T.id}</span><small>${n}/${tot}</small>`;
-      b.addEventListener('click', () => {
-        if (isOn) return;
-        special = null;
-        if (cur.team !== T.id) tab = list[0].id;
-        renderTabs(); renderRow(true);
-      });
-      tabsEl.appendChild(b);
+      const b = tabEls['team:' + T.id];
+      if (!b) return;
+      b.classList.toggle('on', ck === 'team:' + T.id);
+      b.classList.toggle('complete', tot > 0 && n === tot);
+      b.classList.toggle('has-new', list.some(hasFresh));
+      b.classList.toggle('can-combine', list.some(canCombineMember));
+      b.querySelector('.ct-n').textContent = n + '/' + tot;
+      b.querySelector('.ct-bar u').style.transform = 'scaleX(' + (tot ? (n / tot).toFixed(3) : '0') + ')';
     });
     SPECIAL_TABS.forEach(S => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'cards-tab cards-tab-special' + (special === S.key ? ' on' : '');
-      b.style.setProperty('--tc', S.color);
-      b.innerHTML = `<span>${S.title}</span><small>${S.list.length}</small>`;
-      b.addEventListener('click', () => {
-        if (special === S.key) return;
-        special = S.key;
-        renderTabs(); renderRow(true);
-      });
-      tabsEl.appendChild(b);
+      const b = tabEls['sp:' + S.key];
+      if (!b) return;
+      b.classList.toggle('on', ck === 'sp:' + S.key);
+      b.querySelector('.ct-n').textContent = String(S.list.length);
     });
-    { const sp = specialOf(), tm = TEAMS.find(x => x.id === cur.team); screen.style.setProperty('--team', (sp ? sp.color : (tm && tm.color)) || '#ff66a3'); }
+    { const sp = specialOf(), tm = TEAMS.find(x => x.id === team); screen.style.setProperty('--team', (sp ? sp.color : (tm && tm.color)) || '#ff66a3'); }
+    // chip nama member tidak dipakai lagi: semua member langsung tampil sebagai kartu
     membersEl.innerHTML = '';
-    membersEl.style.display = special ? 'none' : '';
-    if (special) return;
-    MEMBERS.filter(m => m.team === cur.team).forEach(m => {
-      const n = ownedCount(m);
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'cards-chip' + (m.id === tab ? ' on' : '') + (n === TIERS.length ? ' complete' : '') + (hasFresh(m) ? ' has-new' : '') + (canCombineMember(m) ? ' can-combine' : '');
-      b.style.setProperty('--tc', m.color);
-      b.innerHTML = `<span class="cc-n">${m.name}</span><small>${n}/${TIERS.length}</small><span class="cc-pips">${TIERS.map(t => '<i class="' + (entry(m, t) ? 'on' : '') + '"></i>').join('')}</span>`;
-      b.addEventListener('click', () => { if (tab === m.id) return; tab = m.id; renderTabs(); renderRow(true); });
-      membersEl.appendChild(b);
-    });
-    fitChips();
+    membersEl.style.display = 'none';
   }
 
-  // Chip nama member dibuat turun ke baris baru (tidak ada yang tertutup / harus digeser).
-  // Tinggi baris tambahan dikurangkan dari ukuran kartu (--chips-extra) supaya semua kartu tetap muat di layar.
-  function fitChips() {
-    if (!screen.offsetHeight) return;
-    if (special) { screen.style.setProperty('--chips-extra', '0px'); return; }
-    if (!rowEl.children.length) return; // lebar lembar baru benar setelah baris kartu terisi
-    const seen = [0];
-    let extra = 0;
-    for (let k = 0; k < 5; k++) {
-      screen.style.setProperty('--chips-extra', extra + 'px');
-      const chips = membersEl.children;
-      if (special || !chips.length) { extra = 0; seen.push(0); break; }
-      const tops = new Set();
-      for (let i = 0; i < chips.length; i++) tops.add(chips[i].offsetTop);
-      const want = Math.round((tops.size - 1) * (chips[0].offsetHeight + 12));
-      seen.push(want);
-      if (want === extra) break;
-      extra = want;
+  let rowT = 0;
+  function selectTab(key) {
+    const from = curKey();
+    if (key === from) return;
+    const keys = tabKeys(), dir = keys.indexOf(key) > keys.indexOf(from) ? 1 : -1;
+    if (key.indexOf('sp:') === 0) special = key.slice(3);
+    else { special = null; team = key.slice(5); }
+    renderTabs();
+    swapRow(dir);
+  }
+
+  // Kartu lama keluar pelan-pelan, lalu kartu baru "dibagikan" dari arah tab yang dipilih.
+  function swapRow(dir) {
+    clearTimeout(rowT);
+    rowEl.style.setProperty('--dir', dir);
+    if (!rowEl.children.length || reduceMotion() || !screenOpen()) { renderRow(true, dir); return; }
+    rowEl.classList.remove('deal');
+    rowEl.classList.add('leave');
+    rowT = setTimeout(() => { rowEl.classList.remove('leave'); renderRow(true, dir); }, 200);
+  }
+
+  // ======================================================================
+  //  GRID ALBUM: semua kartu satu tab terlihat sekaligus (tanpa scroll).
+  //  Ukuran kartu (--cw) dan jumlah kolom (--cols) dihitung dari ruang yang tersedia,
+  //  jadi 12 / 15 / 18 kartu selalu pas di layar dan tetap rapi (baris terakhir di tengah).
+  // ======================================================================
+  const FIT = { gx: .22, gy: .15, cap: .5, min: 58, max: 200 };
+  function fitGrid() {
+    const n = rowEl.children.length;
+    if (!n || !screen.offsetHeight) return;
+    const sc = getComputedStyle(sheetEl);
+    const W = sheetEl.clientWidth - parseFloat(sc.paddingLeft) - parseFloat(sc.paddingRight);
+    const H = rowEl.clientHeight;
+    if (W < 60 || H < 60) return;
+    let best = 0, cols = 1;
+    for (let c = 1; c <= n; c++) {
+      const r = Math.ceil(n / c);
+      const byW = W / (c + (c - 1) * FIT.gx);
+      const byH = (H - r * 6) / (r * (4 / 3 + FIT.cap) + (r - 1) * FIT.gy);
+      const cw = Math.min(byW, byH);
+      if (cw > best + .01) { best = cw; cols = c; }
     }
-    // jika ukuran sempat bolak-balik, ambil cadangan terbesar (kartu sedikit lebih kecil, tidak pernah terpotong)
-    screen.style.setProperty('--chips-extra', (special ? 0 : Math.max.apply(null, seen)) + 'px');
+    let scroll = false;
+    if (best < FIT.min) { // layar sangat kecil: pakai ukuran minimum dan izinkan scroll vertikal
+      best = FIT.min; scroll = true;
+      cols = Math.max(1, Math.min(n, Math.floor((W + FIT.gx * best) / (best * (1 + FIT.gx)))));
+    }
+    best = Math.floor(Math.min(best, FIT.max) * 10) / 10 - .1; // dibulatkan ke bawah supaya baris tidak turun karena selisih desimal
+    rowEl.style.setProperty('--cw', best.toFixed(1) + 'px');
+    rowEl.style.setProperty('--cols', String(cols));
+    rowEl.classList.toggle('scroll', scroll);
+    rowEl.classList.toggle('tiny', best < 92);
   }
-  window.addEventListener('resize', () => { if (screenOpen() && !special) fitChips(); });
+  let fitRaf = 0;
+  const schedFit = () => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(() => { if (screenOpen()) fitGrid(); }); };
+  try { new ResizeObserver(schedFit).observe(sheetEl); } catch (e) { window.addEventListener('resize', schedFit); }
 
-  // Tab Trainee / Other: semua kartu ditampilkan sekaligus dalam satu grid (tanpa tier / upgrade).
-  function renderSpecialRow(deal) {
-    const S = specialOf();
-    rowEl.innerHTML = '';
-    rowEl.classList.remove('deal');
-    rowEl.classList.add('grid');
+  // Slot member (tab tim): kartu dengan tier TERTINGGI yang dimiliki. Belum punya = terkunci.
+  function memberSlot(m, i) {
+    const bi = topTier(m), owned = bi >= 0, t = TIERS[owned ? bi : 0], e = owned ? entry(m, t) : null;
+    const slot = document.createElement('div');
+    slot.className = 'slot mc-slot' + (owned ? '' : ' empty');
+    slot.style.setProperty('--i', i);
+    const c = makeCard(m, t, owned, false);
+    if (!owned) c.classList.add('none');
+    if (hasFresh(m)) c.insertAdjacentHTML('beforeend', '<span class="tc-new">NEW</span>');
+    if (e && e.n > 1) c.insertAdjacentHTML('beforeend', `<span class="tc-count">×${e.n}</span>`);
+    if (canCombineMember(m)) c.insertAdjacentHTML('beforeend', '<span class="tc-up">' + Icon.svg('triUp') + ' COMBINE</span>');
+    slot.appendChild(c);
+    const pips = TIERS.map(x => `<i class="t-${x.id.toLowerCase()}${entry(m, x) ? ' on' : ''}">${x.id}</i>`).join('');
+    slot.insertAdjacentHTML('beforeend', `<div class="cap"><b class="cap-n">${m.name}</b><span class="mc-pips" aria-hidden="true">${pips}</span></div>`);
+    return slot;
+  }
+
+  // Slot Trainee / Other: kartu + nama saja (tanpa tier / upgrade).
+  function specialSlot(m, i) {
+    const slot = document.createElement('div');
+    slot.className = 'slot mc-slot special';
+    slot.style.setProperty('--i', i);
+    slot.appendChild(makeSpecial(m));
+    slot.insertAdjacentHTML('beforeend', `<div class="cap"><b class="cap-n">${m.secret ? '???' : m.name}</b></div>`);
+    return slot;
+  }
+
+  function renderRow(deal, dir, first) {
+    const sp = specialOf();
+    clearTimeout(rowT);
+    rowEl.classList.remove('leave', 'deal', 'grid');
+    rowEl.classList.add('album');
+    rowEl.classList.toggle('special', !!sp);
+    if (dir != null) rowEl.style.setProperty('--dir', dir);
+    rowEl.style.setProperty('--base', first ? '.34s' : '0s');
     rowEl.scrollTop = 0;
-    S.list.forEach((m, i) => {
-      const slot = document.createElement('div');
-      slot.className = 'slot';
-      slot.style.setProperty('--i', i % 8);
-      slot.appendChild(makeSpecial(m));
-      const cap = m.secret ? '???' : m.name;
-      slot.insertAdjacentHTML('beforeend', `<div class="cap">${cap}</div>`);
-      rowEl.appendChild(slot);
-    });
-    if (deal) { void rowEl.offsetWidth; rowEl.classList.add('deal'); swapPulse(); }
-    fitChips();
-  }
-
-  function renderRow(deal) {
-    if (special) { renderSpecialRow(deal); return; }
-    rowEl.classList.remove('grid');
-    rowEl.scrollTop = 0;
-    const m = MEMBERS.find(x => x.id === tab) || MEMBERS[0];
     rowEl.innerHTML = '';
-    rowEl.classList.remove('deal');
-    TIERS.forEach((t, i) => {
-      const e = entry(m, t);
-      const slot = document.createElement('div');
-      slot.className = 'slot' + (e ? '' : ' empty');
-      slot.style.setProperty('--i', i);
-      const c = makeCard(m, t, !!e, !e && isSeen(m, t));
-      if (e && e.fresh) c.insertAdjacentHTML('beforeend', '<span class="tc-new">NEW</span>');
-      if (e && e.n > 1) c.insertAdjacentHTML('beforeend', `<span class="tc-count">×${e.n}</span>`);
-      if (canCombine(m.id, i)) c.insertAdjacentHTML('beforeend', '<span class="tc-up">' + Icon.svg('triUp') + ' COMBINE</span>');
-      slot.appendChild(c);
-      const bn = window.Shop ? Shop.tierBonus(i) : 0;
-      slot.dataset.tier = t.id.toLowerCase();
-      slot.insertAdjacentHTML('beforeend', `<div class="cap">${e || isSeen(m, t) ? t.name : 'Locked'}${bn ? `<small>${e ? '+' + bn + '% score' : (i === 0 ? 'Open packs' : 'Combine ' + combineNeed(i - 1) + '× ' + TIERS[i - 1].id)}</small>` : ''}</div>`);
-      rowEl.appendChild(slot);
-    });
-    let cleared = false;
-    TIERS.forEach(t => { const e = store[keyOf(m, t)]; if (e && e.fresh) { e.fresh = false; cleared = true; } });
-    if (cleared) { persist(); refreshBadge(); renderTabs(); }
+    (sp ? sp.list : MEMBERS.filter(m => m.team === team)).forEach((m, i) => rowEl.appendChild(sp ? specialSlot(m, i) : memberSlot(m, i)));
+    fitGrid();
     if (deal) { void rowEl.offsetWidth; rowEl.classList.add('deal'); swapPulse(); }
-    fitChips();
   }
 
-  function renderProgress() {
+  function countUp(el, a, b, dur) {
+    const t0 = performance.now();
+    const tick = (now) => {
+      const u = Math.min(1, (now - t0) / dur);
+      el.textContent = String(Math.round(a + (b - a) * (1 - Math.pow(1 - u, 3))));
+      if (u < 1 && el.isConnected) requestAnimationFrame(tick);
+    };
+    el.textContent = String(a);
+    requestAnimationFrame(tick);
+  }
+
+  function renderProgress(animate) {
     const total = MEMBERS.length * TIERS.length;
     const have = MEMBERS.reduce((s, m) => s + ownedCount(m), 0);
     progEl.innerHTML = `<b>${have}</b><span>/${total}</span><small>collected</small><i class="cp-bar"><u style="width:${Math.round(have / total * 100)}%"></u></i>` + (window.Points ? Points.chipHTML() : '');
+    if (animate && have > 0 && !reduceMotion()) countUp(progEl.querySelector('b'), 0, have, 900);
   }
 
-  function renderAll(deal) { renderTabs(); renderRow(deal); renderProgress(); }
+  function renderAll(deal, first) { renderTabs(); renderRow(deal, null, first); renderProgress(!!deal); }
 
   function refreshBadge() {
     if (!openBtn) return;
@@ -315,7 +359,7 @@
     screen.classList.add('is-open', 'cs-enter');
     clearTimeout(enterT); enterT = setTimeout(() => screen.classList.remove('cs-enter'), 1600);
     buildLegend();
-    renderAll(true);
+    renderAll(true, true);
   }
   let enterT = 0;
   function buildLegend() {
@@ -328,13 +372,14 @@
 
   function hideScreen() {
     closeViewer();
+    MS.classList.remove('show'); msMember = null;
     screen.classList.remove('is-open');
     screen.style.display = 'none';
   }
 
   rowEl.addEventListener('click', (e) => {
     const c = e.target.closest('.tcard');
-    if (!c) return;
+    if (!c || rowEl.classList.contains('leave')) return;
     if (special) {
       const sm = specialOf().list.find(x => x.id === c.dataset.m);
       if (!sm) return;
@@ -348,16 +393,17 @@
       openViewer(sm, SPECIAL_TIER);
       return;
     }
-    const m = MEMBERS.find(x => x.id === c.dataset.m), t = TIERS.find(x => x.id === c.dataset.t);
-    if (!entry(m, t)) {
-      const ghost = c.classList.contains('ghost');
+    const m = MEMBERS.find(x => x.id === c.dataset.m);
+    if (!m) return;
+    const bi = topTier(m);
+    if (bi < 0) {
       snd('locked');
-      toast(ghost ? `${m.name} ${t.id} · you don't have this card right now` : `${t.id} · ${t.hint}`);
+      toast(`${m.name} · locked · ${TIERS[0].hint.toLowerCase()}`);
       c.classList.remove('wobble'); void c.offsetWidth; c.classList.add('wobble');
       return;
     }
-    snd('cardTap', TIERS.indexOf(t));
-    openViewer(m, t);
+    snd('cardTap', bi);
+    openMemberSheet(m);
   });
   enableTilt(rowEl);
   rowEl.addEventListener('pointerover', (e) => {
@@ -378,6 +424,131 @@
         vInfo = V.querySelector('.cv-info'), vActs = V.querySelector('.cv-actions'), vBurst = V.querySelector('.cv-burst'), vHint = V.querySelector('.cv-hint');
   let revealTimer = 0;
   const viewerOpen = () => V.classList.contains('show');
+  let viewing = null;          // { m, t } kartu yang sedang dibuka di viewer
+  let viewFresh = new Set();   // tier yang baru didapat saat viewer dibuka dari album (ditandai di tangga tier)
+  let switching = false;
+
+  // ======================================================================
+  //  LEMBAR MEMBER: ketuk kartu member di album -> semua tier (C, B, A, S, SS) langsung
+  //  terlihat berdampingan beserta jumlah kartunya. Ketuk salah satu kartu untuk membuka
+  //  viewer (flip / combine / sell / oshi) tanpa perlu menekan tombol kecil.
+  // ======================================================================
+  const MS = document.createElement('div');
+  MS.id = 'member-sheet';
+  MS.innerHTML =
+    '<button class="ms-close" type="button" aria-label="Close">' + Icon.svg('close') + '</button>' +
+    '<div class="ms-stage"><div class="ms-head"></div><div class="ms-row"></div><div class="ms-hint">Tap a card to view, flip and combine it</div></div>';
+  document.body.appendChild(MS);
+  enableTilt(MS);
+  const msHead = MS.querySelector('.ms-head'), msRow = MS.querySelector('.ms-row');
+  let msMember = null, msFresh = new Set();
+  const sheetOpen = () => MS.classList.contains('show');
+
+  function renderMemberSheet(deal) {
+    const m = msMember;
+    if (!m) return;
+    const top = topTier(m), isO = isOshiId(m.id);
+    msHead.innerHTML = `<b>${m.name}</b><span>Team ${m.team}</span>` + (isO ? `<em class="ms-oshi">${Icon.svg('heart')} OSHI</em>` : '') +
+      `<em class="ms-count">${ownedCount(m)}/${TIERS.length}</em>`;
+    msRow.classList.remove('deal');
+    msRow.innerHTML = '';
+    TIERS.forEach((t, i) => {
+      const e = entry(m, t), n = e ? e.n : 0;
+      const slot = document.createElement('div');
+      slot.className = 'ms-slot' + (e ? '' : ' empty');
+      slot.style.setProperty('--i', i);
+      const c = makeCard(m, t, !!e, !e && isSeen(m, t));
+      if (e && msFresh.has(t.id)) c.insertAdjacentHTML('beforeend', '<span class="tc-new">NEW</span>');
+      if (canCombine(m.id, i)) c.insertAdjacentHTML('beforeend', '<span class="tc-up">' + Icon.svg('triUp') + ' COMBINE</span>');
+      slot.appendChild(c);
+      const bn = window.Shop ? Shop.tierBonus(i) : 0;
+      const sub = e ? (bn ? '+' + bn + '% score' : '') : (i === 0 ? 'Open packs' : 'Combine ' + combineNeed(i - 1) + '× ' + TIERS[i - 1].id);
+      slot.insertAdjacentHTML('beforeend',
+        `<div class="ms-cap"><b>${e || isSeen(m, t) ? t.name : 'Locked'}</b>` +
+        `<span class="ms-n${e ? '' : ' zero'}">${e ? '×' + n : '×0'}</span>` +
+        (sub ? `<small>${sub}</small>` : '') + '</div>');
+      msRow.appendChild(slot);
+    });
+    if (deal) { void msRow.offsetWidth; msRow.classList.add('deal'); }
+  }
+
+  function openMemberSheet(m) {
+    msMember = m;
+    msFresh = new Set();
+    let ch = false;
+    TIERS.forEach(x => { const e = store[keyOf(m, x)]; if (e && e.fresh) { msFresh.add(x.id); e.fresh = false; ch = true; } });
+    if (ch) { persist(); refreshBadge(); renderTabs(); }
+    renderMemberSheet(true);
+    MS.classList.add('show');
+  }
+  function closeMemberSheet() {
+    if (!sheetOpen()) return;
+    MS.classList.remove('show');
+    msMember = null; msFresh = new Set();
+    if (screenOpen()) { renderTabs(); renderRow(false); }
+  }
+  MS.addEventListener('click', (e) => {
+    if (e.target.closest('.ms-close')) { snd('close'); closeMemberSheet(); return; }
+    const c = e.target.closest('.tcard');
+    if (c) {
+      const t = TIERS.find(x => x.id === c.dataset.t);
+      if (!msMember || !t) return;
+      if (!entry(msMember, t)) {
+        snd('locked');
+        toast(`${t.id} · ${t.hint}`);
+        c.classList.remove('wobble'); void c.offsetWidth; c.classList.add('wobble');
+        return;
+      }
+      snd('cardTap', tierIndex(t.id));
+      openViewer(msMember, t, {});
+      return;
+    }
+    if (e.target === MS || e.target.classList.contains('ms-stage') || e.target.classList.contains('ms-row')) { snd('close'); closeMemberSheet(); }
+  });
+
+  // Dibuka dari album: member tampil dengan tier tertinggi; tier lain bisa dipilih lewat tangga tier di viewer.
+  function openFromAlbum(m, t) {
+    viewFresh = new Set();
+    let ch = false;
+    TIERS.forEach(x => { const e = store[keyOf(m, x)]; if (e && e.fresh) { viewFresh.add(x.id); e.fresh = false; ch = true; } });
+    if (ch) { persist(); refreshBadge(); }
+    openViewer(m, t, {});
+  }
+
+  // Ganti tier di viewer dengan transisi halus (kartu lama turun & memudar, kartu baru turun dari atas).
+  function switchTier(m, t) {
+    if (switching) return;
+    snd('cardTap', tierIndex(t.id));
+    if (reduceMotion() || !vWrap.querySelector('.tcard')) { openViewer(m, t, {}); return; }
+    switching = true;
+    const out = vWrap.animate([
+      { transform: 'translateY(0) scale(1)', opacity: 1 },
+      { transform: 'translateY(16px) scale(.9)', opacity: 0 },
+    ], { duration: 170, easing: 'cubic-bezier(.5,0,.9,.4)', fill: 'forwards' });
+    out.onfinish = () => {
+      openViewer(m, t, {});
+      out.cancel();
+      switching = false;
+      vWrap.animate([
+        { transform: 'translateY(-18px) scale(.9)', opacity: 0 },
+        { transform: 'translateY(0) scale(1)', opacity: 1 },
+      ], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' });
+    };
+  }
+  vInfo.addEventListener('click', (e) => {
+    const i = e.target.closest('.cv-ladder i');
+    if (!i) return;
+    e.stopPropagation();
+    if (combining || !viewing || viewing.m.guest) return;
+    const t = TIERS.find(x => x.id === i.dataset.t);
+    if (!t || t === viewing.t) return;
+    if (!countOf(viewing.m.id, tierIndex(t.id))) {
+      snd('locked');
+      i.classList.remove('shake'); void i.offsetWidth; i.classList.add('shake');
+      return;
+    }
+    switchTier(viewing.m, t);
+  });
 
   function burst(t) {
     const r = vWrap.getBoundingClientRect();
@@ -411,8 +582,9 @@
     vTitle.textContent = opts.title || (opts.reveal ? (opts.isNew ? 'NEW CARD!' : `DUPLICATE ×${opts.n}`) : '');
     vInfo.innerHTML = m.guest
       ? `<b>${m.name}</b><span>${m.caption || (m.trainee ? 'JKT48' : 'Guest')}</span><em class="chip t-${t.id.toLowerCase()}">${m.label} · ${m.trainee ? 'Trainee' : 'Special'}</em>`
-      : `<b>${m.name}</b><span>Team ${m.team}</span><em class="chip t-${t.id.toLowerCase()}">${t.id} · ${t.name}</em><span class="cv-ladder">${TIERS.map((x, k) => '<i class="' + (k <= tierIndex(t.id) ? 'on' : '') + (x.id === t.id ? ' cur' : '') + '">' + x.id + '</i>').join('')}</span>`;
+      : `<b>${m.name}</b><span>Team ${m.team}</span><em class="chip t-${t.id.toLowerCase()}">${t.id} · ${t.name}</em><span class="cv-ladder">${TIERS.map((x, k) => '<i data-t="' + x.id + '" class="' + (countOf(m.id, k) ? 'on' : '') + (x.id === t.id ? ' cur' : '') + (viewFresh.has(x.id) && x.id !== t.id ? ' nw' : '') + '">' + x.id + '</i>').join('')}</span>`;
     V.classList.add('show');
+    viewing = { m, t };
     // Kartu spesial (trainee / other) tidak punya belakang -> tidak bisa di-flip.
     vHint.style.display = m.guest ? 'none' : '';
     if (!m.guest) c.addEventListener('click', () => { snd('flip'); c.classList.toggle('flipped'); });
@@ -488,13 +660,15 @@
       });
     }
   }
-  function refreshAll() { renderProgress(); if (screenOpen()) { renderTabs(); renderRow(false); } window.dispatchEvent(new CustomEvent('cards:change')); }
+  function refreshAll() { renderProgress(); if (sheetOpen()) renderMemberSheet(false); if (screenOpen()) { renderTabs(); renderRow(false); } window.dispatchEvent(new CustomEvent('cards:change')); }
 
   let vClearT = 0;
   function closeViewer() {
     clearTimeout(revealTimer);
     if (!viewerOpen()) return;
     V.classList.remove('show');
+    viewing = null; viewFresh = new Set();
+    if (sheetOpen()) renderMemberSheet(false);
     const w = vWrap; clearTimeout(vClearT);
     vClearT = setTimeout(() => { if (!viewerOpen()) w.innerHTML = ''; }, 420);
     if (screenOpen()) { renderTabs(); renderRow(false); renderProgress(); }
@@ -987,9 +1161,17 @@
     if (typeof showSongSelect === 'function') showSongSelect();
   });
   document.addEventListener('keydown', (e) => {
+    if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && viewerOpen() && viewing && !viewing.m.guest && !combining) {
+      const dirn = e.code === 'ArrowRight' ? 1 : -1;
+      let k = tierIndex(viewing.t.id) + dirn;
+      while (k >= 0 && k < TIERS.length && !countOf(viewing.m.id, k)) k += dirn;
+      if (k >= 0 && k < TIERS.length) { e.preventDefault(); switchTier(viewing.m, TIERS[k]); }
+      return;
+    }
     if (e.code !== 'Escape') return;
     if (combining) { e.preventDefault(); return; }
     if (viewerOpen()) { e.preventDefault(); closeViewer(); }
+    else if (sheetOpen()) { e.preventDefault(); closeMemberSheet(); }
     else if (screenOpen()) { e.preventDefault(); $('cards-back-btn').click(); }
   });
 
