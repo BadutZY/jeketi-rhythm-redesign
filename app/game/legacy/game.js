@@ -6505,7 +6505,7 @@ const UI_MAP = [
   ['#btn-resume', 'resume'],
   ['#btn-quit', 'quit'],
   ['#btn-play-again, #btn-go-play-again, #btn-restart', 'retry'],
-  ['.cards-tab', 'tab'],
+  ['.cards-tab, .opt-tab', 'tab'],
   ['.cards-chip', 'chip'],
   ['.cv-close, .sh-mx, .hs-close, .hs-done, .opt-x', 'close'],
   ['.op-arrow.l', 'arrowL'],
@@ -7155,110 +7155,143 @@ const OPT_ICONS = {
   down: 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
   up: 'M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z',
 };
+/* ==========================================================================
+   MENU OPTION
+   Jendela pengaturan bertab (AUDIO / GAMEPLAY / CONTROLS / DISPLAY / SAVE DATA).
+   Animasi buka/tutup murni CSS transition (lihat app/styles/polish.css) sehingga
+   bisa berbalik mulus kalau ditekan di tengah jalan. Kartu "tumbuh" dari tombol
+   OPTION dan menyusut kembali ke tombol itu saat ditutup.
+   ========================================================================== */
+const OPT_TABS = [
+  { id: 'audio', label: 'AUDIO', color: '#ff6ba6', ico: OI(OPT_ICONS.volume) },
+  { id: 'play', label: 'GAMEPLAY', color: '#4aa8e8', ico: OI(OPT_ICONS.bolt) },
+  { id: 'keys', label: 'CONTROLS', color: '#ff9a3c', ico: OI(OPT_ICONS.kb), pcOnly: true },
+  { id: 'look', label: 'DISPLAY', color: '#2fb457', ico: Icon.svg('sparkle') },
+  { id: 'data', label: 'SAVE DATA', color: '#8f7be0', ico: OI(OPT_ICONS.save) },
+];
+const optTabsDef = OPT_TABS.filter((t) => !(t.pcOnly && PHONE_FX));
 const optionEl = document.createElement('div');
 optionEl.id = 'option-overlay';
 optionEl.innerHTML = `
+  <div class="opt-backdrop"></div>
   <div class="opt-card" role="dialog" aria-modal="true" aria-labelledby="opt-title">
-    <div class="tape-top"></div>
+    <div class="opt-bg"></div>
     <button type="button" class="opt-x" aria-label="Close">${Icon.svg('close')}</button>
     <div class="opt-head">
       <span class="opt-gear">${OI(OPT_ICONS.gear)}</span>
       <div class="opt-head-t"><div class="opt-title" id="opt-title">OPTION</div><div class="opt-sub">Tune the game to your style</div></div>
     </div>
-    <div class="opt-body">
-      <div class="opt-col">
-      <section class="opt-sec" style="--sc:#ff6ba6;--i:0">
-        <h4 class="opt-sec-t"><span>AUDIO</span></h4>
-        <div class="opt-row">
-          <span class="opt-ico" style="--ic:#ff8fb0">${Icon.svg('note')}</span>
-          <label class="opt-label" for="opt-music">Music</label>
-          <input id="opt-music" type="range" min="0" max="100" step="5">
-          <output class="opt-val" id="opt-music-v"></output>
+    <div class="opt-main">
+      <nav class="opt-side" aria-label="Option sections">
+        <div class="opt-tablist" role="tablist" aria-orientation="vertical">
+          ${optTabsDef.map((t, i) => `<button type="button" class="opt-tab" role="tab" id="opt-tab-${t.id}" data-tab="${t.id}" aria-controls="opt-pane-${t.id}" aria-selected="${i === 0 ? 'true' : 'false'}" tabindex="${i === 0 ? 0 : -1}" style="--tc:${t.color};--i:${i}"><span class="opt-tab-ic">${t.ico}</span><span class="opt-tab-t">${t.label}</span></button>`).join('')}
+          <i class="opt-ind" aria-hidden="true"></i>
         </div>
-        <div class="opt-row">
-          <span class="opt-ico" style="--ic:#ffb84a">${OI(OPT_ICONS.volume)}</span>
-          <label class="opt-label" for="opt-sfx">Effects</label>
-          <input id="opt-sfx" type="range" min="0" max="100" step="5">
-          <output class="opt-val" id="opt-sfx-v"></output>
-        </div>
-      </section>
-      <section class="opt-sec" style="--sc:#4aa8e8;--i:1">
-        <h4 class="opt-sec-t"><span>GAMEPLAY</span></h4>
-        <div class="opt-row">
-          <span class="opt-ico" style="--ic:#6cc4ff">${OI(OPT_ICONS.bolt)}</span>
-          <label class="opt-label" for="opt-speed">Note Speed</label>
-          <input id="opt-speed" type="range" min="${SPEED_MIN}" max="${SPEED_MAX}" step="${SPEED_STEP}">
-          <output class="opt-val" id="opt-speed-v"></output>
-        </div>
-        <div class="opt-row" id="opt-extra-row">
-          <span class="opt-ico" style="--ic:#9a8cff">${OI(OPT_ICONS.rocket)}</span>
-          <label class="opt-label" for="opt-extra">Extra Speed</label>
-          <input id="opt-extra" type="range" min="0" max="${EXTRA_MAX}" step="${EXTRA_STEP}">
-          <output class="opt-val" id="opt-extra-v"></output>
-        </div>
-        <div class="opt-speed-demo" id="opt-speed-demo" aria-hidden="true">
-          <span class="osd-tag">PREVIEW</span>
-          <div class="osd-lanes"><i></i><i></i><i></i></div>
-          <div class="osd-line"></div>
-          <div class="osd-note n1"></div>
-          <div class="osd-note n2"></div>
-        </div>
-        <div class="opt-hint opt-speed-hint">Higher = notes fall faster (timing and score stay the same).</div>
-      </section>
-      <section class="opt-sec" style="--sc:#c39bff;--i:3">
-        <h4 class="opt-sec-t"><span>CARD PACKS</span></h4>
-        <div class="opt-row" id="opt-skip-row">
-          <span class="opt-ico" style="--ic:#c9a8ff">${OI(OPT_ICONS.skip)}</span>
-          <span class="opt-label">Skip Pack Animation</span>
-          <button type="button" class="opt-toggle" id="opt-skip" role="switch"></button>
-        </div>
-        <div class="opt-hint">ON = opening a pack shows all your cards at once, with no ripping or one-by-one reveal. OFF = the normal opening (you can still tap Skip while it plays).</div>
-      </section>
-      </div>
-      <div class="opt-col">
-      <section class="opt-sec" style="--sc:#3cb54a;--i:2">
-        <h4 class="opt-sec-t"><span>DISPLAY &amp; FEEL</span></h4>
-        <div class="opt-row" id="opt-vib-row">
-          <span class="opt-ico" style="--ic:#7fdc8a">${OI(OPT_ICONS.vib)}</span>
-          <span class="opt-label">Vibration</span>
-          <button type="button" class="opt-toggle" id="opt-vib" role="switch"></button>
-        </div>
-        <div class="opt-row">
-          <span class="opt-ico" style="--ic:#ffd23f">${Icon.svg('sparkle')}</span>
-          <span class="opt-label">Graphics</span>
-          <button type="button" class="opt-toggle" id="opt-gfx" role="switch"></button>
-        </div>
-        <div class="opt-hint">Graphics ON adds beat glow, lane beams, screen shake and more particles. It can lag on phones.</div>
-      </section>
-      <section class="opt-sec" id="opt-keys-block" style="--sc:#ff9a3c;--i:4">
-        <h4 class="opt-sec-t"><span>CONTROLS</span></h4>
-        <div class="opt-row">
-          <span class="opt-ico" style="--ic:#ffb36b">${OI(OPT_ICONS.kb)}</span>
-          <span class="opt-label">Keys</span>
-          <div class="opt-keys" id="opt-keys">
-            <button type="button" class="opt-key" data-lane="0"></button>
-            <button type="button" class="opt-key" data-lane="1"></button>
-            <button type="button" class="opt-key" data-lane="2"></button>
-            <button type="button" class="opt-key" data-lane="3"></button>
+        <div class="opt-side-tip">ESC to close</div>
+      </nav>
+      <div class="opt-panes">
+
+        <section class="opt-pane" id="opt-pane-audio" data-pane="audio" role="tabpanel" aria-labelledby="opt-tab-audio" style="--pc:#ff6ba6">
+          <header class="opt-pane-h" style="--k:0"><b>AUDIO</b><span>Set how loud the music and sound effects are.</span></header>
+          <div class="opt-set opt-slider" style="--k:1;--ic:#ff8fb0">
+            <span class="opt-ico">${Icon.svg('note')}</span>
+            <div class="opt-txt"><label class="opt-label" for="opt-music">Music</label><span class="opt-desc">Background music volume</span></div>
+            <output class="opt-val" id="opt-music-v" for="opt-music"></output>
+            <input id="opt-music" type="range" min="0" max="100" step="5">
           </div>
-        </div>
-        <div class="opt-hint opt-keys-hint"><span id="opt-keys-msg">PC only. Click a lane, then press the key you want.</span><button type="button" class="opt-toggle opt-keys-reset" id="opt-keys-reset">RESET</button></div>
-      </section>
-      <section class="opt-sec" style="--sc:#7a6a80;--i:5">
-        <h4 class="opt-sec-t"><span>SAVE DATA</span></h4>
-        <div class="opt-hint opt-save-hint">Move your progress to another device. Your cards and best scores. Points, Daily rewards and the Daily Pack timer stay on this device.</div>
-        <div class="opt-save-btns">
-          <button type="button" class="opt-sbtn" id="opt-save-export">${OI(OPT_ICONS.down)}<span>EXPORT PROGRESS</span></button>
-          <button type="button" class="opt-sbtn alt" id="opt-save-import">${OI(OPT_ICONS.up)}<span>IMPORT PROGRESS</span></button>
-          <input type="file" id="opt-save-file" accept=".json,application/json,text/plain" style="display:none">
-        </div>
-        <div class="opt-hint opt-save-msg" id="opt-save-msg" aria-live="polite"></div>
-      </section>
+          <div class="opt-set opt-slider" style="--k:2;--ic:#ffb84a">
+            <span class="opt-ico">${OI(OPT_ICONS.volume)}</span>
+            <div class="opt-txt"><label class="opt-label" for="opt-sfx">Effects</label><span class="opt-desc">Hit sounds and button sounds</span></div>
+            <output class="opt-val" id="opt-sfx-v" for="opt-sfx"></output>
+            <input id="opt-sfx" type="range" min="0" max="100" step="5">
+          </div>
+        </section>
+
+        <section class="opt-pane" id="opt-pane-play" data-pane="play" role="tabpanel" aria-labelledby="opt-tab-play" style="--pc:#4aa8e8">
+          <header class="opt-pane-h" style="--k:0"><b>GAMEPLAY</b><span>How fast the notes fall. Timing and score stay the same.</span></header>
+          <div class="opt-set opt-slider" style="--k:1;--ic:#6cc4ff">
+            <span class="opt-ico">${OI(OPT_ICONS.bolt)}</span>
+            <div class="opt-txt"><label class="opt-label" for="opt-speed">Note Speed</label><span class="opt-desc">Higher = notes fall faster</span></div>
+            <output class="opt-val" id="opt-speed-v" for="opt-speed"></output>
+            <input id="opt-speed" type="range" min="${SPEED_MIN}" max="${SPEED_MAX}" step="${SPEED_STEP}">
+          </div>
+          <div class="opt-set opt-slider" id="opt-extra-row" style="--k:2;--ic:#9a8cff">
+            <span class="opt-ico">${OI(OPT_ICONS.rocket)}</span>
+            <div class="opt-txt"><label class="opt-label" for="opt-extra">Extra Speed</label><span class="opt-desc">Unlocks when Note Speed is at max</span></div>
+            <output class="opt-val" id="opt-extra-v" for="opt-extra"></output>
+            <input id="opt-extra" type="range" min="0" max="${EXTRA_MAX}" step="${EXTRA_STEP}">
+          </div>
+          <div class="opt-set opt-demo-card" style="--k:3">
+            <div class="opt-demo-head"><span class="opt-label">Live Preview</span><span class="opt-desc">Move the sliders to see the speed</span></div>
+            <div class="opt-speed-demo" id="opt-speed-demo" aria-hidden="true">
+              <span class="osd-tag">PREVIEW</span>
+              <div class="osd-lanes"><i></i><i></i><i></i></div>
+              <div class="osd-line"></div>
+              <div class="osd-note n1"></div>
+              <div class="osd-note n2"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="opt-pane" id="opt-pane-keys" data-pane="keys" role="tabpanel" aria-labelledby="opt-tab-keys" style="--pc:#ff9a3c">
+          <header class="opt-pane-h" style="--k:0"><b>CONTROLS</b><span>Pick the keyboard key for each lane.</span></header>
+          <div class="opt-set opt-keyset" id="opt-keys-block" style="--k:1;--ic:#ffb36b">
+            <span class="opt-ico">${OI(OPT_ICONS.kb)}</span>
+            <div class="opt-txt"><span class="opt-label">Lane Keys</span><span class="opt-desc" id="opt-keys-msg">PC only. Click a lane, then press the key you want.</span></div>
+            <button type="button" class="opt-toggle opt-keys-reset" id="opt-keys-reset">RESET</button>
+            <div class="opt-keys" id="opt-keys">
+              <button type="button" class="opt-key" data-lane="0"></button>
+              <button type="button" class="opt-key" data-lane="1"></button>
+              <button type="button" class="opt-key" data-lane="2"></button>
+              <button type="button" class="opt-key" data-lane="3"></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="opt-pane" id="opt-pane-look" data-pane="look" role="tabpanel" aria-labelledby="opt-tab-look" style="--pc:#2fb457">
+          <header class="opt-pane-h" style="--k:0"><b>DISPLAY</b><span>Visual effects, feedback and card pack opening.</span></header>
+          <div class="opt-set opt-switch" style="--k:1;--ic:#ffd23f">
+            <span class="opt-ico">${Icon.svg('sparkle')}</span>
+            <div class="opt-txt"><span class="opt-label">Graphics</span><span class="opt-desc">Beat glow, lane beams, screen shake and more particles. Can lag on phones.</span></div>
+            <button type="button" class="opt-toggle" id="opt-gfx" role="switch" aria-label="Graphics"></button>
+          </div>
+          <div class="opt-set opt-switch" id="opt-vib-row" style="--k:2;--ic:#7fdc8a">
+            <span class="opt-ico">${OI(OPT_ICONS.vib)}</span>
+            <div class="opt-txt"><span class="opt-label">Vibration</span><span class="opt-desc">Haptic feedback when you hit notes</span></div>
+            <button type="button" class="opt-toggle" id="opt-vib" role="switch" aria-label="Vibration"></button>
+          </div>
+          <div class="opt-set opt-switch" id="opt-skip-row" style="--k:3;--ic:#c9a8ff">
+            <span class="opt-ico">${OI(OPT_ICONS.skip)}</span>
+            <div class="opt-txt"><span class="opt-label">Skip Pack Animation</span><span class="opt-desc">ON = all cards show at once, no ripping or reveal. OFF = normal opening (you can still tap Skip).</span></div>
+            <button type="button" class="opt-toggle" id="opt-skip" role="switch" aria-label="Skip Pack Animation"></button>
+          </div>
+        </section>
+
+        <section class="opt-pane" id="opt-pane-data" data-pane="data" role="tabpanel" aria-labelledby="opt-tab-data" style="--pc:#8f7be0">
+          <header class="opt-pane-h" style="--k:0"><b>SAVE DATA</b><span>Move your progress to another device.</span></header>
+          <div class="opt-save-btns" style="--k:1">
+            <button type="button" class="opt-sbtn" id="opt-save-export">${OI(OPT_ICONS.down)}<span class="opt-sbtn-t"><b>EXPORT PROGRESS</b><small>Download a save file</small></span></button>
+            <button type="button" class="opt-sbtn alt" id="opt-save-import">${OI(OPT_ICONS.up)}<span class="opt-sbtn-t"><b>IMPORT PROGRESS</b><small>Load a save from another device</small></span></button>
+            <input type="file" id="opt-save-file" accept=".json,application/json,text/plain" style="display:none">
+          </div>
+          <div class="opt-note" style="--k:2">Your cards and best scores are saved in the file. Points, Daily rewards and the Daily Pack timer stay on this device.</div>
+          <div class="opt-msg" id="opt-save-msg" aria-live="polite"></div>
+        </section>
+
       </div>
     </div>
-    <div class="opt-foot"><button type="button" class="gif-btn opt-done"><span class="back-pill option-pill">DONE</span></button></div>
+    <div class="opt-foot">
+      <span class="opt-saved">${Icon.svg('check')}<span>AUTO-SAVED</span></span>
+      <button type="button" class="opt-done">${Icon.svg('check')}<span>DONE</span></button>
+    </div>
   </div>`;
 document.body.appendChild(optionEl);
+const optCard = optionEl.querySelector('.opt-card');
+const optBackdrop = optionEl.querySelector('.opt-backdrop');
+const optTabList = optionEl.querySelector('.opt-tablist');
+const optTabEls = Array.from(optionEl.querySelectorAll('.opt-tab'));
+const optPaneEls = Array.from(optionEl.querySelectorAll('.opt-pane'));
+const optSavedEl = optionEl.querySelector('.opt-saved');
 const optMusic = optionEl.querySelector('#opt-music'), optMusicV = optionEl.querySelector('#opt-music-v');
 const optSfx = optionEl.querySelector('#opt-sfx'), optSfxV = optionEl.querySelector('#opt-sfx-v');
 const optVib = optionEl.querySelector('#opt-vib'), optGfx = optionEl.querySelector('#opt-gfx'), optSkip = optionEl.querySelector('#opt-skip');
@@ -7270,14 +7303,18 @@ const speedDemo = optionEl.querySelector('#opt-speed-demo'), speedDemoNotes = sp
 const optKeyBtns = Array.from(optionEl.querySelectorAll('.opt-key'));
 const optKeysMsg = optionEl.querySelector('#opt-keys-msg'), optKeysReset = optionEl.querySelector('#opt-keys-reset');
 const KEYS_MSG = 'PC only. Click a lane, then press the key you want.';
-optionEl.querySelector('#opt-keys-block').style.display = PHONE_FX ? 'none' : '';
 let rebindLane = -1;
 let speedAnims = [];
+let optTabIdx = 0;
+let optReadyT = 0;
 
 function stopSpeedDemo() { speedAnims.forEach(a => a.cancel()); speedAnims = []; }
+// Preview jatuhnya note: hanya berjalan selama tab GAMEPLAY yang tampil.
 function startSpeedDemo() {
   stopSpeedDemo();
   if (reduceMotion || !speedDemoNotes[0] || !speedDemoNotes[0].animate) return;
+  const tab = optTabEls[optTabIdx];
+  if (!tab || tab.dataset.tab !== 'play') return;
   const H = speedDemo.clientHeight;
   if (!H) return;
   const hitY = H - 12;
@@ -7326,11 +7363,6 @@ document.addEventListener('keydown', (e) => {
   document.addEventListener('keyup', (ev) => ev.preventDefault(), { capture: true, once: true });
 }, true);
 
-(function addExtraStyles() {
-  const st = document.createElement('style');
-  st.textContent = '#opt-extra-row.off{opacity:.4;filter:grayscale(1)}#opt-extra-row.off input{cursor:not-allowed}';
-  document.head.appendChild(st);
-})();
 function syncExtra() {
   const on = OPT.speed >= SPEED_MAX;
   optExtra.disabled = !on;
@@ -7348,20 +7380,118 @@ function syncOptions() {
   for (const [b, on] of [[optVib, OPT.vib], [optGfx, OPT.gfx], [optSkip, OPT.skipPack]]) { b.setAttribute('aria-checked', on ? 'true' : 'false'); b.textContent = on ? 'ON' : 'OFF'; }
   optRanges.forEach(paintRange);
 }
+
+/* ---- tab: indikator geser + panel masuk dari atas/bawah sesuai arah ---- */
+function optPaneOf(tab) { return optionEl.querySelector('#opt-pane-' + tab.dataset.tab); }
+function optMoveInd(snap) {
+  const t = optTabEls[optTabIdx];
+  if (!t || !optTabList) return;
+  if (snap) optTabList.classList.add('snap');
+  optTabList.style.setProperty('--ix', t.offsetLeft + 'px');
+  optTabList.style.setProperty('--iy', t.offsetTop + 'px');
+  optTabList.style.setProperty('--iw', t.offsetWidth + 'px');
+  optTabList.style.setProperty('--ih', t.offsetHeight + 'px');
+  if (snap) { void optTabList.offsetWidth; optTabList.classList.remove('snap'); }
+  if (optTabList.scrollWidth > optTabList.clientWidth + 2) {
+    try { optTabList.scrollTo({ left: Math.max(0, t.offsetLeft - (optTabList.clientWidth - t.offsetWidth) / 2), behavior: snap ? 'auto' : 'smooth' }); } catch (e) {  }
+  }
+}
+function selectOptTab(i, focus, force) {
+  i = Math.max(0, Math.min(optTabEls.length - 1, i));
+  if (i === optTabIdx && !force) { if (focus) optTabEls[i].focus({ preventScroll: true }); return; }
+  optTabIdx = i;
+  cancelRebind();
+  optTabEls.forEach((t, k) => { const on = k === i; t.setAttribute('aria-selected', on ? 'true' : 'false'); t.tabIndex = on ? 0 : -1; });
+  const active = optPaneOf(optTabEls[i]);
+  optPaneEls.forEach((p) => {
+    const on = p === active;
+    p.classList.toggle('on', on);
+    const pi = optTabEls.findIndex((t) => optPaneOf(t) === p);
+    p.style.setProperty('--ty', on ? '0px' : (pi >= 0 && pi < i ? '-28px' : '28px'));
+  });
+  if (active) active.scrollTop = 0;
+  optTabList.style.setProperty('--ac', optTabsDef[i].color);
+  optMoveInd(false);
+  startSpeedDemo();
+  optionEl.classList.add('ready');
+  if (focus) optTabEls[i].focus({ preventScroll: true });
+}
+optTabEls.forEach((t, i) => t.addEventListener('click', () => selectOptTab(i)));
+optTabList.addEventListener('keydown', (e) => {
+  const n = optTabEls.length;
+  let ni = -1;
+  if (e.code === 'ArrowDown' || e.code === 'ArrowRight') ni = (optTabIdx + 1) % n;
+  else if (e.code === 'ArrowUp' || e.code === 'ArrowLeft') ni = (optTabIdx - 1 + n) % n;
+  else if (e.code === 'Home') ni = 0;
+  else if (e.code === 'End') ni = n - 1;
+  if (ni < 0) return;
+  e.preventDefault();
+  selectOptTab(ni, true);
+});
+if (window.ResizeObserver) new ResizeObserver(() => optMoveInd(true)).observe(optTabList);
+window.addEventListener('resize', () => optMoveInd(true));
+
+/* ---- buka / tutup: kartu terbang dari / kembali ke tombol OPTION ---- */
+function optSetOrigin() {
+  const btn = document.getElementById('option-btn');
+  const r = btn && btn.getBoundingClientRect();
+  const cw = optCard.offsetWidth, ch = optCard.offsetHeight;
+  if (typeof mdlRectOk === 'function' && mdlRectOk(r) && cw && ch) {
+    const cx = optCard.offsetLeft + cw / 2, cy = optCard.offsetTop + ch / 2;
+    const dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
+    const s = Math.min(.45, Math.max(.16, r.width / cw * 2.2));
+    optionEl.style.setProperty('--fx', dx.toFixed(1) + 'px');
+    optionEl.style.setProperty('--fy', dy.toFixed(1) + 'px');
+    optionEl.style.setProperty('--fs', s.toFixed(3));
+  } else {
+    optionEl.style.setProperty('--fx', '0px');
+    optionEl.style.setProperty('--fy', '28px');
+    optionEl.style.setProperty('--fs', '.9');
+  }
+}
 function openOptions() {
   syncOptions();
-  optionEl.classList.remove('show'); void optionEl.offsetWidth;
+  clearTimeout(optReadyT);
+  optionEl.classList.remove('ready');
+  optSetOrigin();
+  optMoveInd(true);
   optionEl.classList.add('show');
   startSpeedDemo();
-  setTimeout(() => optionEl.querySelector('.opt-done').focus({ preventScroll: true }), 40);
+  optReadyT = setTimeout(() => optionEl.classList.add('ready'), 1100);
+  setTimeout(() => { if (optionEl.classList.contains('show')) optionEl.querySelector('.opt-done').focus({ preventScroll: true }); }, 60);
 }
-function closeOptions() { cancelRebind(); optionEl.classList.remove('show'); stopSpeedDemo(); }
+function closeOptions() {
+  if (!optionEl.classList.contains('show')) return;
+  cancelRebind();
+  optSetOrigin();
+  optionEl.classList.remove('show');
+}
+// Preview & mode "tekan tombol" dihentikan setelah kartu benar-benar hilang (apa pun cara menutupnya).
+optCard.addEventListener('transitionend', (e) => {
+  if (e.target !== optCard || e.propertyName !== 'opacity' || optionEl.classList.contains('show')) return;
+  stopSpeedDemo(); cancelRebind();
+});
 
 document.getElementById('option-btn').addEventListener('click', openOptions);
 optionEl.querySelector('.opt-done').addEventListener('click', closeOptions);
 optionEl.querySelector('.opt-x').addEventListener('click', closeOptions);
-optRanges.forEach((r) => r.addEventListener('input', () => paintRange(r)));
-optionEl.addEventListener('click', (e) => { if (e.target === optionEl) closeOptions(); });
+optRanges.forEach((r) => r.addEventListener('input', () => {
+  paintRange(r);
+  const o = r.parentNode && r.parentNode.querySelector('.opt-val');
+  if (o) { o.classList.remove('bump'); void o.offsetWidth; o.classList.add('bump'); }
+}));
+// Klik di luar kartu menutup, tapi hanya kalau tekannya juga dimulai di luar (geser slider lalu lepas di luar tidak menutup).
+let optDownOnBg = false;
+optionEl.addEventListener('pointerdown', (e) => { optDownOnBg = (e.target === optionEl || e.target === optBackdrop); });
+optionEl.addEventListener('click', (e) => {
+  if (optDownOnBg && (e.target === optionEl || e.target === optBackdrop)) closeOptions();
+  optDownOnBg = false;
+});
+// Penanda "AUTO-SAVED" berdenyut tiap ada perubahan.
+function optFlashSaved() { optSavedEl.classList.remove('pulse'); void optSavedEl.offsetWidth; optSavedEl.classList.add('pulse'); }
+optionEl.addEventListener('input', optFlashSaved);
+optionEl.addEventListener('click', (e) => { if (e.target.closest('.opt-toggle')) optFlashSaved(); });
+selectOptTab(0, false, true);
 
 const SAVE_PREFIX = 'jeketi.';
 const SAVE_SKIP = ['jeketi.options', 'jeketi.q', 'jeketi.points', 'jeketi.daily'];

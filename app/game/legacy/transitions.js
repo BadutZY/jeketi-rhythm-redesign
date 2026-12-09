@@ -799,6 +799,10 @@
   };
   var ovBusy = false;
   var ovAnims = [];
+  // Pengaturan animasi TUTUP (ms). Naikkan angkanya kalau mau lebih lambat lagi, turunkan kalau mau lebih cepat.
+  var OV_LAST = 640; // jeda mulai bagian yang paling akhir muncul (dipakai untuk membalik urutan keluar)
+  var OV_SHRINK_DELAY = 640; // lingkaran mulai menyusut setelah isi hampir semua keluar
+  var OV_SHRINK_DUR = 820; // lama lingkaran menyusut kembali ke tombol
 
   function ovStop() {
     ovAnims.forEach(function (a) {
@@ -826,11 +830,13 @@
         var away = { translate: from.t || '0 0', scale: from.s || '1', rotate: from.r || '0deg', opacity: 0 };
         if (opening) {
           ovAnims.push(el.animate([away, rest], { delay: p[2] + i * p[4], duration: p[3], easing: p[5], fill: 'backwards' }));
-        } else if (p[0] !== '.dy-day' && p[0] !== '.dy-bar i') {
+        } else if (p[0] !== '.dy-bar i') {
+          // Keluar PELAN & berurutan: bagian yang muncul paling akhir pergi lebih dulu (urutan dibalik),
+          // tiap elemen diberi jeda, durasi lebih panjang. Header pergi paling akhir sebelum lingkaran menyusut.
           ovAnims.push(
             el.animate([rest, away], {
-              delay: Math.max(0, 640 - p[2]) * 0.22 + i * 25,
-              duration: 280,
+              delay: Math.max(0, OV_LAST - p[2]) * 0.5 + i * (p[0] === '.dy-day' ? 38 : 48),
+              duration: 480,
               easing: 'cubic-bezier(0.5, -0.3, 0.75, 0.3)',
               fill: 'forwards'
             })
@@ -859,7 +865,7 @@
     screen.classList.add('tr-ov-closing');
     ovParts(o, screen, false);
     var c = ovCircle(o, screen);
-    var shrink = screen.animate([{ clipPath: c.big }, { clipPath: c.small }], { delay: 240, duration: 460, easing: 'cubic-bezier(0.65, 0, 0.3, 1)', fill: 'both' });
+    var shrink = screen.animate([{ clipPath: c.big }, { clipPath: c.small }], { delay: OV_SHRINK_DELAY, duration: OV_SHRINK_DUR, easing: 'cubic-bezier(0.65, 0, 0.3, 1)', fill: 'both' });
     ovAnims.push(shrink);
     var finished = false;
     var end = function () {
@@ -871,7 +877,7 @@
       ovBusy = false;
     };
     shrink.finished.then(end, end);
-    setTimeout(end, 1000);
+    setTimeout(end, OV_SHRINK_DELAY + OV_SHRINK_DUR + 500);
   }
 
   function hideDaily() {

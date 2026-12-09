@@ -604,11 +604,100 @@
     };
     idle(step);
   }
-  function renderSquad() {
+  /* ==========================================================================
+     ANIMASI GANTI KARTU DI BAR BAWAH (hanya saat kartu / jumlah slot berubah)
+     1) kartu lama TURUN & memudar satu per satu, dari kanan ke kiri
+     2) setelah bersih, kartu baru NAIK & muncul satu per satu, dari kiri ke kanan
+     Rangkaian ini hanya dipicu oleh pergantian lagu (setSong). Render lain (buka pack,
+     menu baru tampil, dsb) tetap instan. Mendukung prefers-reduced-motion.
+     ========================================================================== */
+  const SQ_OUT_MS = 300, SQ_IN_MS = 560;
+  let sqKey = '', sqTargetKey = '', sqAnimState = 0, sqApply = null, sqAnimTimer = 0, sqToken = 0;
+  const sqAnims = [];
+  const sqReduced = () => { try { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } };
+  function sqCancelAnims() {
+    sqToken++;
+    sqAnims.forEach(a => { try { a.cancel(); } catch (e) {  } });
+    sqAnims.length = 0;
+  }
+  // hentikan animasi & buang render yang tertunda (dipakai saat bar disembunyikan / render instan)
+  function sqAbort() {
+    clearTimeout(sqAnimTimer);
+    sqCancelAnims();
+    sqApply = null;
+    sqAnimState = 0;
+  }
+  // selesaikan langsung: kalau kartu lama masih keluar, kartu baru langsung dipasang tanpa animasi
+  function sqSettle() {
+    if (!sqAnimState) return;
+    const f = sqApply, st = sqAnimState;
+    sqAbort();
+    if (f && st === 1) f(false);
+  }
+  function sqExit() {
+    const cells = Array.from(sqGrid.querySelectorAll('.sq-cell'));
+    const n = cells.length;
+    const step = Math.min(42, 280 / Math.max(1, n - 1));
+    sqAnimState = 1;
+    cells.slice().reverse().forEach((c, i) => {
+      try {
+        sqAnims.push(c.animate(
+          [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate(-10px, 56px) scale(.78) rotate(5deg)' }],
+          { duration: SQ_OUT_MS, delay: i * step, easing: 'cubic-bezier(.55, 0, .8, .35)', fill: 'both' }
+        ));
+      } catch (e) {  }
+    });
+    const tok = sqToken;
+    sqAnimTimer = setTimeout(() => {
+      if (tok !== sqToken) return;
+      sqCancelAnims();
+      const f = sqApply;
+      sqApply = null;
+      sqAnimState = 0;
+      if (f) f(true);
+    }, SQ_OUT_MS + (n - 1) * step + 50);
+  }
+  function sqEnter() {
+    const cells = Array.from(sqGrid.querySelectorAll('.sq-cell'));
+    const n = cells.length;
+    if (!n || !sqGrid.animate) { sqAnimState = 0; return; }
+    sqAnimState = 2;
+    const step = Math.min(48, 360 / Math.max(1, n - 1));
+    const list = [];
+    cells.forEach((c, i) => {
+      try {
+        const a = c.animate(
+          [{ opacity: 0, transform: 'translate(-28px, 56px) scale(.74) rotate(-5deg)' }, { opacity: 1, transform: 'none' }],
+          { duration: SQ_IN_MS, delay: i * step, easing: 'cubic-bezier(.22, 1.2, .36, 1)', fill: 'backwards' }
+        );
+        a.pause(); // ditahan di frame awal (tersembunyi) sampai gambar kartu siap -> tidak ada pop-in
+        list.push(a); sqAnims.push(a);
+      } catch (e) {  }
+    });
+    const tok = sqToken;
+    let started = false;
+    const start = () => {
+      if (started || tok !== sqToken) return;
+      started = true;
+      list.forEach(a => { try { a.play(); } catch (e) {  } });
+      clearTimeout(sqAnimTimer);
+      sqAnimTimer = setTimeout(() => {
+        if (tok !== sqToken) return;
+        sqAnims.length = 0;
+        sqAnimState = 0;
+      }, SQ_IN_MS + (n - 1) * step + 80);
+    };
+    const decs = Array.from(sqGrid.querySelectorAll('.sq-cell img')).slice(0, 40).filter(im => im.decode).map(im => im.decode().catch(() => {}));
+    if (decs.length) { Promise.all(decs).then(start, start); sqAnimTimer = setTimeout(start, 260); } else start();
+  }
+  function renderSquad(animate) {
     if (!window.Cards || !C().MEMBERS) return;
     const ids = autoLineup(curSong), slots = slotCount(curSong), oshi = getOshi(), set = songSet(curSong), tm = songTeam(curSong), on = songOnly(curSong), gn = songGuests(curSong).map(g => (GUESTS[g].caption || GUESTS[g].name).toUpperCase()), bo = calc(ids, curSong);
     const sig = [ids.map(id => id + ':' + bestT(id)).join(','), oshi || '', ids.filter(id => set.has(id)).join(','), tm || '', on ? 'only' : '', slots].join('|');
-    if (sig !== sqSig || !sqGrid.firstChild) {
+    const key = slots + '#' + ids.map(id => id + ':' + bestT(id)).join(',');
+    const apply = (enter) => {
+    sqKey = sqTargetKey = key;
+    if (enter || sig !== sqSig || !sqGrid.firstChild) {
       sqSig = sig;
       const frag = document.createDocumentFragment();
       for (let i = 0; i < slots; i++) {
@@ -641,6 +730,23 @@
     sqTag.classList.toggle('none', !ids.length);
     renderBest();
     measureSquad();
+    if (enter) sqEnter();
+    };
+    const canAnim = animate === true && sqOn && sqBar.classList.contains('show') && !sqBar.classList.contains('sq-in') &&
+      !document.body.classList.contains('sq-hold') && !sqReduced() && !!sqGrid.animate;
+    if (!canAnim) { sqAbort(); apply(false); return; }
+    const shown = sqAnimState ? sqTargetKey : sqKey;
+    if (!sqGrid.querySelector('.sq-cell') || key === shown) {
+      if (sqAnimState === 1) sqApply = apply;
+      else if (sqAnimState === 0) apply(false);
+      return;
+    }
+    sqTargetKey = key;
+    sqApply = apply;
+    if (sqAnimState === 1) return; // kartu lama sedang keluar: kartu baru terbaru dipakai setelahnya
+    clearTimeout(sqAnimTimer);
+    sqCancelAnims();
+    sqExit();
   }
   let sqBestHTML = '';
   function renderBest() {
@@ -673,6 +779,7 @@
     sqBar.classList.toggle('show', on);
     document.body.classList.toggle('squad-on', on);
     showSqGirl(on);
+    sqAbort();
     if (on) { renderSquad(); warmSquad(); }
     else {
       measureSquad();
@@ -697,7 +804,7 @@
     curSong = song || null;
     if (!sqOn) return;
     clearTimeout(sqTimer);
-    sqTimer = setTimeout(() => idle(() => { if (sqOn && !document.body.classList.contains('carousel-scrolling')) renderSquad(); else if (sqOn) setSong(curSong); }), 220);
+    sqTimer = setTimeout(() => idle(() => { if (sqOn && !document.body.classList.contains('carousel-scrolling')) renderSquad(true); else if (sqOn) setSong(curSong); }), 220);
   }
   /* ==========================================================================
      CENTER STAGE - pilih center.
