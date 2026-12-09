@@ -1,4 +1,122 @@
-node_modules
-.next
+# ===========================================================
+# JEKETI RHYTHM - .gitignore
+# Next.js 15 + TypeScript
+# ===========================================================
+
+# -----------------------------------------------------------
+# Dependencies
+# -----------------------------------------------------------
+node_modules/
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# -----------------------------------------------------------
+# Next.js
+# -----------------------------------------------------------
+.next/
+out/
 next-env.d.ts
+
+# -----------------------------------------------------------
+# Build dan cache
+# -----------------------------------------------------------
+build/
+dist/
 *.tsbuildinfo
+.cache/
+.turbo/
+.eslintcache
+.stylelintcache
+.parcel-cache/
+
+# -----------------------------------------------------------
+# Environment variable (jangan commit rahasia)
+# -----------------------------------------------------------
+.env
+.env.*
+!.env.example
+
+# -----------------------------------------------------------
+# Log
+# -----------------------------------------------------------
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-debug.log*
+lerna-debug.log*
+
+# -----------------------------------------------------------
+# Testing dan coverage
+# -----------------------------------------------------------
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+
+# -----------------------------------------------------------
+# Deployment
+# -----------------------------------------------------------
+.vercel/
+.netlify/
+
+# -----------------------------------------------------------
+# Hasil generate otomatis
+# (dibuat ulang oleh: npm run check:assets)
+# -----------------------------------------------------------
+ASSETS-CHECKLIST.md
+
+# -----------------------------------------------------------
+# Editor dan IDE
+# -----------------------------------------------------------
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~
+.history/
+
+# -----------------------------------------------------------
+# Sistem operasi
+# -----------------------------------------------------------
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# -----------------------------------------------------------
+# File sementara dan arsip
+# -----------------------------------------------------------
+tmp/
+temp/
+*.tmp
+*.bak
+*.orig
+*.rej
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+
+# -----------------------------------------------------------
+# Catatan: file berikut SENGAJA tidak diabaikan
+# - pnpm-lock.yaml / package-lock.json (kunci versi dependensi)
+# - public/music, public/charts, public/images (aset yang dibutuhkan game)
+# -----------------------------------------------------------

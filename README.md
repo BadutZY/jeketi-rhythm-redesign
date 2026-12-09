@@ -1,86 +1,319 @@
-# JEKETI RHYTHM – Next.js
+<div align="center">
 
-Port of the original HTML rhythm game to **Next.js (App Router)**. Gameplay, CSS and
-animations are the original ones, so the look and feel stay identical.
+<img src="public/icon-192.png" height="120" alt="Logo JEKETI RHYTHM">
 
-## Run
+# JEKETI RHYTHM
+
+**Game Ritme Berbasis Browser Bertema JKT48 - Mainkan Lagu, Kumpulkan Kartu Member**
+
+[![Status](https://img.shields.io/badge/Status-Active%20Development-brightgreen?style=for-the-badge)]()
+[![Platform](https://img.shields.io/badge/Platform-Web%20%26%20Mobile-0078D6?style=for-the-badge)]()
+[![Type](https://img.shields.io/badge/Type-Rhythm%20Game-A80000?style=for-the-badge)]()
+[![Frontend](https://img.shields.io/badge/Frontend-React%2019-61DAFB?style=for-the-badge&logo=react&logoColor=white)]()
+[![Build](https://img.shields.io/badge/Build-Next.js%2015-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)]()
+[![Language](https://img.shields.io/badge/Language-TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)]()
+
+[Tentang](#tentang) &nbsp;|&nbsp; [Fitur](#fitur-utama) &nbsp;|&nbsp; [Memulai](#memulai) &nbsp;|&nbsp; [Data Lagu dan Member](#data-lagu-dan-member)
+
+</div>
+
+> **Disclaimer:** Proyek ini dibuat oleh penggemar dan **bukan produk resmi JKT48**. Lihat [Lisensi dan Kredit](#lisensi-dan-kredit).
+
+---
+
+## Daftar Isi
+
+- [Tentang](#tentang)
+- [Fitur Utama](#fitur-utama)
+- [Memulai](#memulai)
+- [Skrip yang Tersedia](#skrip-yang-tersedia)
+- [Cara Bermain](#cara-bermain)
+- [Sistem Kartu](#sistem-kartu)
+- [Struktur Proyek](#struktur-proyek)
+- [Aset yang Dibutuhkan](#aset-yang-dibutuhkan)
+- [Data Lagu dan Member](#data-lagu-dan-member)
+- [Menambah Lagu Baru](#menambah-lagu-baru)
+- [Leaderboard](#leaderboard)
+- [Teknologi](#teknologi)
+- [Deployment](#deployment)
+- [Catatan](#catatan)
+- [Lisensi dan Kredit](#lisensi-dan-kredit)
+
+---
+
+## Tentang
+
+JEKETI RHYTHM adalah game ritme empat lajur yang berjalan langsung di browser. Pemain memilih lagu, menekan note tepat waktu, lalu mengumpulkan poin untuk membeli pack dan melengkapi koleksi kartu member.
+
+Proyek ini adalah port dari versi HTML asli ke **Next.js (App Router)**. Gameplay, CSS, dan animasi tetap memakai versi asli sehingga tampilan dan nuansanya identik. Mesin game berupa kumpulan script klasik yang dimuat berurutan oleh komponen klien, sedangkan Next.js bertugas menyajikan halaman, aset, dan satu endpoint waktu server.
+
+---
+
+## Fitur Utama
+
+| Fitur | Deskripsi |
+|---|---|
+| Game Ritme 4 Lajur | Penilaian PERFECT, GREAT, GOOD, BAD, dan MISS, dengan note tahan (hold) dan meter combo bertingkat |
+| Pilih Lagu | Daftar 93 lagu, 25 di antaranya sudah siap dimainkan, lengkap dengan cover dan badge durasi |
+| Koleksi Kartu | Kartu member Team Love, Dream, dan Passion dengan 5 tingkat dan fitur combine |
+| Card Shop | Beli pack kartu memakai poin, dengan opsi melewati animasi pembukaan pack |
+| Daily | Hadiah login 7 hari dan misi harian dengan tingkat easy, medium, dan hard |
+| Treasure | Lagu tertentu memberi hadiah kartu spesial |
+| Bonus Lineup | Kartu yang dipasang memberi bonus poin berdasarkan tier, posisi center, oshi, dan kesamaan tim |
+| Option | Volume musik dan efek, getaran, kualitas grafis, kecepatan note, dan pengaturan tombol |
+| Waktu Server Tepercaya | Reset harian pukul 00:00 WIB memakai jam server, bukan jam perangkat |
+| Mobile Friendly | Manifest PWA, layar penuh, dan viewport khusus untuk HP posisi landscape |
+| Respek Aksesibilitas | Mengikuti pengaturan `prefers-reduced-motion` |
+
+---
+
+## Memulai
+
+### Prasyarat
+
+- Node.js v18.18 atau lebih baru
+- npm atau pnpm
+
+### Instalasi
 
 ```bash
+# Kloning repositori
+git clone <repository-url>
+cd jeketi-rhythm-next
+
+# Pasang dependensi
 npm install
-npm run fetch:music   # downloads public/music/12_seconds.ogg (or copy the file there yourself)
-npm run dev           # http://localhost:3000
 ```
 
-Production: `npm run build && npm start`.
+### Menyiapkan Musik
 
-## Structure
-
-```
-app/                      SEMUA kode (tidak ada kode di public/)
-  layout.tsx              imports the 7 original CSS files, viewport, Google Fonts
-  page.tsx                GameShell (static markup) + GameLoader
-  GameShell.tsx           original static HTML as JSX
-  GameLoader.tsx          loads the game engine scripts in order (client component)
-  api/time/route.ts       trusted server clock (daily reset 00:00 WIB)
-  game/
-    scripts.ts            daftar + urutan script mesin game
-    data/                 songs.js, members.js  (satu tempat untuk edit lagu & member)
-    legacy/               mesin game asli (game.js, cards.js, shop.js, daily.js, ...)
-  game-scripts/[dir]/[name]/route.ts
-                          menyajikan app/game/** sebagai /game-scripts/<dir>/<nama>
-  styles/*.css            original stylesheets
-public/                   HANYA aset
-  images/                 UI gifs, mascot art, cards/, cover/
-  music/                  <id>.ogg
-  charts/                 <id>.js  (window.CHART_DATA = [...])
-  fonts/                  font1.otf, font2.otf
-scripts/                  check-assets.mjs, fetch-music.mjs
+```bash
+npm run fetch:music   # mengunduh public/music/12_seconds.ogg
 ```
 
-## Things you need to add
+Alternatifnya, salin sendiri file musik ke folder `public/music/`.
 
-- `public/music/12_seconds.ogg` – the song (`npm run fetch:music`).
-- `public/fonts/font1.otf`, `public/fonts/font2.otf` – the original page loads these two
-  custom fonts, but they were not inside the zip. Without them the CSS falls back to the
-  Google fonts (Baloo 2 / Fredoka / M PLUS Rounded 1c).
-- Foto kartu (format `.webp`, rasio potret). Kartu tanpa foto menampilkan placeholder bawaan:
-  - member tim -> `public/images/cards/<tim>/<id>.webp` (love / dream / passion)
-  - trainee (tab Trainee) -> `public/images/cards/<id>.webp`
-  - guest (tab Other) -> `public/images/cards/guest/<id>.webp`
-  - punggung kartu -> `public/images/cards/<tim>_back.webp`
+### Menjalankan Server Pengembangan
 
-## Data lagu & member (satu tempat untuk diedit)
+```bash
+npm run dev
+```
 
-- `app/game/data/songs.js` - semua lagu (93 entri). `ready: true` = tampil & bisa dimainkan,
-  `ready: false` = disembunyikan sampai musik/chart-nya ada.
-- `app/game/data/members.js` - semua member (Love, Dream, Passion), kartu guest, dan trainee.
-  Kolom `photo` dikosongkan: foto otomatis dicari sesuai aturan di atas.
-- `npm run check:assets` - mengecek file yang masih kurang dan menulis `ASSETS-CHECKLIST.md`.
+Game tersedia di [http://localhost:3000](http://localhost:3000).
 
-## My Cards
+### Build Produksi
 
-Tab di My Cards: **Team Love / Dream / Passion** (5 tier, bisa di-combine), **Trainee** (semua trainee
-dalam satu halaman) dan **Other** (kartu guest). Trainee dan Other tidak punya tier sehingga tidak bisa
-di-upgrade; kartunya hanya bisa dilihat (klik untuk memperbesar, klik lagi untuk membalik).
+```bash
+npm run build
+npm start
+```
 
-Menyiapkan lagu baru: taruh `music/<id>.ogg`, `charts/<id>.js`, cover di `public/images/cover/`, ubah `ready: true`,
-lalu jalankan `npm run check:assets`.
+Font Baloo 2, Fredoka, dan M PLUS Rounded 1c dimuat dari Google Fonts, sehingga perlu koneksi internet bila font kustom belum dipasang.
 
-## Adding more songs (cara lama, sekarang cukup lewat data/songs.js)
+---
 
-1. Put `music/<id>.ogg`, `charts/<id>.js` (first line `window.CHART_DATA = [`) and
-   `images/cover/<nama>.webp` in `public/`.
-2. Set `ready: true` on its entry in `app/game/data/songs.js`.
+## Skrip yang Tersedia
 
-## Notes
+| Skrip | Deskripsi |
+|---|---|
+| `npm run dev` | Menjalankan server pengembangan Next.js |
+| `npm run build` | Membangun game untuk produksi |
+| `npm start` | Menjalankan hasil build produksi |
+| `npm run fetch:music` | Mengunduh file musik awal ke `public/music/` |
+| `npm run check:assets` | Memeriksa aset yang masih kurang dan menulis `ASSETS-CHECKLIST.md` |
 
-- Leaderboard is disabled (Supabase placeholders in `app/game/legacy/leaderboard.js`);
-  fill in your own project URL/key to enable it.
-- Analytics, service worker, auto-updater and the pack downloader of the original site
-  were left out.
+---
 
-## UI polish update
-- `app/styles/polish.css`: unified smooth open/close animations and refreshed visuals for Option, Daily, My Card (+ card viewer), Credits, Card Shop and pack opening.
-- Option → **Skip Pack Animation**: when ON, opening a pack shows all cards at once (no rip / one-by-one reveal). OFF keeps the normal flow.
-- Credits now include the original website (https://jeketi-rhythm.web.id/).
-- Script cache-bust bumped to `?v=76` in `app/GameLoader.tsx`.
+## Cara Bermain
+
+Tekan tombol sesuai lajur saat note mencapai garis. Tombol bawaan adalah **D, F, J, K** dan dapat diubah lewat Option. Di layar sentuh, ketuk lajur secara langsung.
+
+| Penilaian | Jendela Waktu | Poin |
+|---|---|---|
+| PERFECT | 40 ms | 100 |
+| GREAT | 80 ms | 70 |
+| GOOD | 130 ms | 40 |
+| BAD | 200 ms | 0 |
+| MISS | Lewat jendela | 0 |
+
+- Meter combo naik tingkat pada 48, 100, 200, dan 480 combo.
+- Setelah lagu selesai, hasil menampilkan grade, akurasi, dan penanda FULL COMBO atau ALL PERFECT.
+- Poin dipakai di Card Shop untuk membeli pack kartu.
+
+---
+
+## Sistem Kartu
+
+Tab di My Cards:
+
+| Tab | Isi | Upgrade |
+|---|---|---|
+| Team Love, Dream, Passion | Kartu member dengan 5 tingkat | Bisa di-combine |
+| Trainee | Seluruh trainee dalam satu halaman | Tidak ada tier |
+| Other | Kartu guest | Tidak ada tier |
+
+Tingkat kartu:
+
+| Kode | Nama | Cara Mendapatkan |
+|---|---|---|
+| C | Common | Beli pack di shop |
+| B | Bronze | Combine kartu |
+| A | Silver | Combine kartu |
+| S | Radiant Gold | Combine kartu |
+| SS | Dazzling Gold | Combine kartu |
+
+Kartu Trainee dan Other hanya bisa dilihat: klik untuk memperbesar, klik lagi untuk membalik.
+
+---
+
+## Struktur Proyek
+
+```
+jeketi-rhythm-next/
+├── app/                          # Seluruh kode (tidak ada kode di public/)
+│   ├── layout.tsx                # Impor CSS, viewport, metadata, Google Fonts
+│   ├── page.tsx                  # GameShell + ComboMeter + GameLoader
+│   ├── GameShell.tsx             # HTML statis game asli dalam bentuk JSX
+│   ├── GameLoader.tsx            # Memuat script mesin game secara berurutan
+│   ├── ComboMeter.tsx            # Meteran tier combo (hanya membaca angka combo)
+│   ├── api/time/route.ts         # Jam server tepercaya (reset harian 00:00 WIB)
+│   ├── game/
+│   │   ├── scripts.ts            # Daftar dan urutan script mesin game
+│   │   ├── data/                 # songs.js dan members.js (tempat edit lagu dan member)
+│   │   └── legacy/               # Mesin game: game, cards, shop, daily, treasure, packs, dst.
+│   ├── game-scripts/[dir]/[name]/route.ts
+│   │                             # Menyajikan app/game/** sebagai /game-scripts/<dir>/<nama>
+│   └── styles/                   # Seluruh stylesheet game
+│
+├── public/                       # Hanya aset
+│   ├── images/                   # GIF UI, ilustrasi, cards/, cover/
+│   ├── music/                    # <id>.ogg
+│   ├── charts/                   # <id>.js (window.CHART_DATA = [...])
+│   ├── fonts/                    # font1.otf, font2.otf
+│   └── manifest.webmanifest      # Konfigurasi PWA
+│
+├── scripts/
+│   ├── check-assets.mjs          # Pemeriksa kelengkapan aset
+│   └── fetch-music.mjs           # Pengunduh musik awal
+│
+├── next.config.mjs               # Konfigurasi Next.js
+├── tsconfig.json
+└── package.json
+```
+
+---
+
+## Aset yang Dibutuhkan
+
+| Aset | Lokasi | Keterangan |
+|---|---|---|
+| Musik | `public/music/<id>.ogg` | Satu file per lagu. Contoh awal diunduh lewat `npm run fetch:music` |
+| Chart | `public/charts/<id>.js` | Baris pertama harus `window.CHART_DATA = [` |
+| Cover | `public/images/cover/<id>.webp` | Cover pada kartu pilih lagu |
+| Font | `public/fonts/font1.otf`, `font2.otf` | Opsional. Tanpa file ini, CSS memakai font Google cadangan |
+| Foto kartu | `public/images/cards/...` | Format `.webp` rasio potret. Tanpa foto, kartu menampilkan placeholder bawaan |
+
+Lokasi foto kartu:
+
+| Jenis | Lokasi |
+|---|---|
+| Member tim | `public/images/cards/<tim>/<id>.webp` (love, dream, passion) |
+| Trainee | `public/images/cards/trainee/<id>.webp` |
+| Guest (tab Other) | `public/images/cards/guest/<id>.webp` |
+| Punggung kartu | `public/images/cards/<tim>_back.webp` |
+
+Jalankan `npm run check:assets` kapan saja untuk melihat file yang masih kurang.
+
+---
+
+## Data Lagu dan Member
+
+Semua data dikelola di satu tempat sehingga tidak perlu menyentuh mesin game.
+
+| File | Isi |
+|---|---|
+| `app/game/data/songs.js` | 93 entri lagu. `ready: true` tampil dan bisa dimainkan, `ready: false` disembunyikan sampai musik dan chart tersedia |
+| `app/game/data/members.js` | 3 tim (Love, Dream, Passion), 14 kartu guest, dan 18 trainee. Kolom `photo` dikosongkan karena foto dicari otomatis sesuai aturan lokasi di atas |
+
+Format satu entri lagu:
+
+```js
+{
+  id: 'ayo_senyumlah',
+  ready: true,
+  title: 'Ayo Senyumlah',
+  artist: 'JKT48',
+  team: null,
+  audio: 'music/ayo_senyumlah.ogg',
+  chart: 'charts/ayo_senyumlah.js',
+  cover: 'images/cover/ayo_senyumlah.webp'
+}
+```
+
+---
+
+## Menambah Lagu Baru
+
+1. Taruh `public/music/<id>.ogg`.
+2. Taruh `public/charts/<id>.js` dengan baris pertama `window.CHART_DATA = [`.
+3. Taruh cover di `public/images/cover/<id>.webp`.
+4. Ubah `ready: true` pada entri lagu di `app/game/data/songs.js`.
+5. Jalankan `npm run check:assets` untuk memastikan tidak ada file yang kurang.
+
+---
+
+## Leaderboard
+
+Leaderboard dinonaktifkan secara bawaan karena `app/game/legacy/leaderboard.js` masih berisi placeholder Supabase. Untuk mengaktifkannya, isi `SUPABASE_URL` dan `SUPABASE_KEY` di file tersebut dengan project milik sendiri. Pakai key publik (anon) saja, karena file ini berjalan di browser.
+
+---
+
+## Teknologi
+
+| Lapisan | Teknologi | Fungsi |
+|---|---|---|
+| Framework | Next.js 15 (App Router) | Routing, penyajian aset, dan route handler |
+| Antarmuka | React 19 | Shell dan komponen pendukung |
+| Bahasa | TypeScript 5 | Komponen dan route Next.js |
+| Mesin Game | JavaScript klasik | Gameplay, kartu, shop, daily, dan efek |
+| Styling | CSS biasa | Satu stylesheet per area fitur |
+| Audio | File OGG | Musik dan efek suara |
+| Opsional | Supabase | Leaderboard dan pengiriman hadiah poin |
+
+---
+
+## Deployment
+
+Proyek dapat dideploy ke Vercel atau hosting lain yang mendukung Next.js.
+
+1. Dorong repositori ke GitHub.
+2. Impor proyek ke [Vercel](https://vercel.com).
+3. Deploy. Tidak ada environment variable wajib.
+
+Pastikan seluruh file di `public/music/` dan `public/charts/` ikut ter-commit, karena game membutuhkannya saat berjalan. Bila memakai hosting sendiri, jalankan `npm run build` lalu `npm start`.
+
+---
+
+## Catatan
+
+- `reactStrictMode` sengaja dimatikan di `next.config.mjs` karena mesin game melekat ke DOM satu kali dan akan terpasang ganda pada mode ketat saat pengembangan.
+- Script game disajikan lewat `/game-scripts/<dir>/<nama>`. Nomor versi cache-bust ada di `app/GameLoader.tsx` dan perlu dinaikkan setelah mengubah script game.
+- Analytics, service worker, auto-updater, dan pengunduh pack dari situs asli sengaja tidak disertakan.
+
+---
+
+## Lisensi dan Kredit
+
+Proyek ini dibuat oleh penggemar untuk tujuan non-komersial. Nama JKT48, lagu, ilustrasi, font, dan materi lain tetap menjadi milik pemiliknya masing-masing.
+
+Kredit: game asli [JEKETI RHYTHM](https://jeketi-rhythm.web.id/). Daftar kredit ilustrasi dan font tersedia di menu Credits dalam game.
+
+---
+
+<div align="center">
+
+**Selamat bermain, dan semoga combo-mu tak putus!**
+
+[Kembali ke Atas](#jeketi-rhythm)
+
+</div>
