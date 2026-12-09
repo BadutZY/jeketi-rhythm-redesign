@@ -14,6 +14,8 @@ import "./styles/pause-finish.css";
 import "./styles/gameplay.css";
 import "./styles/song-duration.css";
 import "./styles/intro-transitions.css";
+import "./styles/mods.css";
+import "./styles/controller.css";
 
 export const metadata: Metadata = {
   title: "JEKETI RHYTHM",

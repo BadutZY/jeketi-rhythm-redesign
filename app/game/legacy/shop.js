@@ -735,6 +735,7 @@
     const canAnim = animate === true && sqOn && sqBar.classList.contains('show') && !sqBar.classList.contains('sq-in') &&
       !document.body.classList.contains('sq-hold') && !sqReduced() && !!sqGrid.animate;
     if (!canAnim) { sqAbort(); apply(false); return; }
+    bestSwap();
     const shown = sqAnimState ? sqTargetKey : sqKey;
     if (!sqGrid.querySelector('.sq-cell') || key === shown) {
       if (sqAnimState === 1) sqApply = apply;
@@ -748,15 +749,124 @@
     sqCancelAnims();
     sqExit();
   }
-  let sqBestHTML = '';
-  function renderBest() {
+  /* ==========================================================================
+     ANIMASI PANEL BEST SCORE (saat ganti lagu)
+     Label "BEST SCORE" tetap diam; hanya isi di bawahnya yang berganti:
+       1) isi lama turun kecil + memudar (cepat)
+       2) isi baru masuk: huruf grade "pop" dengan pantulan, angka skor menghitung naik,
+          badge FULL COMBO meluncur, kilau lewat satu kali, panel berpendar sekilas.
+          Lagu yang belum dimainkan: tulisan NOT PLAYED YET naik pelan dari bawah.
+     Bila kartu member ikut berganti, isi baru masuk tepat saat kartu baru mulai naik
+     (satu irama dengan bar bawah); bila hanya skor yang berbeda, langsung masuk.
+     Ganti lagu cepat-cepat aman: animasi sebelumnya dibatalkan dan diulang dari isi yang tampil.
+     ========================================================================== */
+  const SB_OUT_MS = 170;
+  let sqBestHTML = '', sbPend = null, sbOutDone = false, sbToken = 0, sbRaf = 0, sbTimer = 0, sbSafe = 0;
+  const sbAnims = [];
+  function sbCancel() {
+    sbToken++;
+    cancelAnimationFrame(sbRaf);
+    clearTimeout(sbTimer);
+    clearTimeout(sbSafe);
+    sbAnims.forEach(a => { try { a.cancel(); } catch (e) {  } });
+    sbAnims.length = 0;
+    sbPend = null;
+    sbOutDone = false;
+  }
+  function bestInfo() {
     let b = null;
     try { b = curSong && typeof loadBest === 'function' ? loadBest(curSong.id) : null; } catch (e) { b = null; }
-    const has = b && Number(b.score) > 0;
+    const has = !!(b && Number(b.score) > 0);
     const html = has
       ? '<div class="sb-label">BEST SCORE</div><div class="sb-grade">' + esc(b.grade || '-') + '</div><div class="sb-score">' + fmt(b.score) + '</div>' + (b.fc ? '<div class="sb-fc">FULL COMBO</div>' : '')
       : '<div class="sb-label">BEST SCORE</div><div class="sb-none">NOT PLAYED YET</div>';
-    if (html !== sqBestHTML) { sqBestHTML = html; sqBest.innerHTML = html; }
+    return { html, b, has };
+  }
+  // pasang isi baru TANPA menyentuh label (supaya label tidak berkedip), lalu jalankan animasi masuk
+  function sbCommit() {
+    const r = sbPend;
+    if (!r) return;
+    sbCancel();
+    const tmp = document.createElement('div');
+    tmp.innerHTML = r.html;
+    Array.from(sqBest.children).forEach(c => { if (!c.classList.contains('sb-label')) c.remove(); });
+    Array.from(tmp.children).forEach(c => {
+      if (c.classList.contains('sb-label') && sqBest.querySelector('.sb-label')) return;
+      sqBest.appendChild(c);
+    });
+    const tok = sbToken;
+    const run = (el, kf, o) => { if (!el || !el.animate) return null; try { const a = el.animate(kf, o); sbAnims.push(a); return a; } catch (e) { return null; } };
+    const g = sqBest.querySelector('.sb-grade'), sc = sqBest.querySelector('.sb-score'), fc = sqBest.querySelector('.sb-fc'), no = sqBest.querySelector('.sb-none');
+    if (g) {
+      run(g, [
+        { opacity: 0, transform: 'scale(.15) rotate(-16deg)', filter: 'brightness(2.4) blur(4px)' },
+        { opacity: 1, transform: 'scale(1.24) rotate(5deg)', filter: 'brightness(1.6) blur(0)', offset: .55 },
+        { opacity: 1, transform: 'scale(.95) rotate(-1deg)', filter: 'brightness(1.1)', offset: .78 },
+        { opacity: 1, transform: 'none', filter: 'brightness(1)' }
+      ], { duration: 680, easing: 'cubic-bezier(.3, .9, .4, 1)', fill: 'backwards' });
+    }
+    if (sc && r.b) {
+      const target = Number(r.b.score) || 0, delay = 190, dur = 780, t0 = performance.now() + delay;
+      sc.textContent = fmt(0);
+      run(sc, [{ opacity: 0, transform: 'translateY(12px) scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 150, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' });
+      const step = (now) => {
+        if (tok !== sbToken) return;
+        const p = Math.min(1, Math.max(0, (now - t0) / dur));
+        sc.textContent = fmt(Math.round(target * (1 - Math.pow(1 - p, 4))));
+        if (p < 1) sbRaf = requestAnimationFrame(step); else sc.textContent = fmt(target);
+      };
+      sbRaf = requestAnimationFrame(step);
+    }
+    if (fc) {
+      run(fc, [{ opacity: 0, transform: 'translateY(14px) scale(.6)' }, { opacity: 1, transform: 'translateY(-2px) scale(1.08)', offset: .65 }, { opacity: 1, transform: 'none' }], { duration: 520, delay: 420, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' });
+    }
+    if (no) {
+      run(no, [{ opacity: 0, transform: 'translateY(12px) scale(.94)' }, { opacity: .6, transform: 'none' }], { duration: 520, delay: 90, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' });
+    }
+    if (r.has) {
+      const shine = document.createElement('i');
+      shine.className = 'sb-shine';
+      sqBest.appendChild(shine);
+      const a = run(shine, [{ translate: '-160% 0', opacity: 1 }, { translate: '420% 0', opacity: 1 }], { duration: 760, delay: 260, easing: 'cubic-bezier(.45, 0, .25, 1)', fill: 'both' });
+      if (a) a.onfinish = () => { if (shine.parentNode) shine.remove(); };
+      run(sqBest, [
+        { boxShadow: 'inset 0 0 0 rgba(255, 226, 122, 0)' },
+        { boxShadow: 'inset 0 0 26px rgba(255, 226, 122, .42)', offset: .35 },
+        { boxShadow: 'inset 0 0 0 rgba(255, 226, 122, 0)' }
+      ], { duration: 900, delay: 120, easing: 'ease-out' });
+    }
+  }
+  // dipanggil dari renderSquad saat animasi diizinkan: isi lama keluar, isi baru menunggu giliran
+  function bestSwap() {
+    const r = bestInfo();
+    if (r.html === sqBestHTML) return;
+    sqBestHTML = r.html;
+    sbCancel();
+    sbPend = r;
+    const tok = sbToken;
+    const kids = Array.from(sqBest.children).filter(c => !c.classList.contains('sb-label'));
+    kids.forEach((k, i) => {
+      if (k.classList.contains('sb-shine')) { k.remove(); return; }
+      try {
+        sbAnims.push(k.animate(
+          [{ opacity: getComputedStyle(k).opacity, transform: 'none', filter: 'none' }, { opacity: 0, transform: 'translateY(10px) scale(.8)', filter: 'blur(2px)' }],
+          { duration: SB_OUT_MS, delay: i * 25, easing: 'cubic-bezier(.55, 0, .8, .35)', fill: 'forwards' }
+        ));
+      } catch (e) {  }
+    });
+    // pengaman: bagaimanapun isi baru pasti terpasang
+    sbSafe = setTimeout(() => { if (tok === sbToken) sbCommit(); }, 1800);
+    sbTimer = setTimeout(() => {
+      if (tok !== sbToken) return;
+      sbOutDone = true;
+      if (sqAnimState !== 1) sbCommit(); // kartu member tidak sedang keluar: isi baru langsung masuk
+      // bila kartu member sedang keluar: tunggu apply() -> renderBest() memasang isi baru
+    }, SB_OUT_MS + kids.length * 25 + 30);
+  }
+  function renderBest() {
+    if (sbPend) { if (sbOutDone) sbCommit(); return; } // isi lama masih keluar: tunggu dulu
+    const r = bestInfo();
+    if (r.html !== sqBestHTML) { sbCancel(); sqBestHTML = r.html; sqBest.innerHTML = r.html; }
   }
   function measureSquad() {
     const hgt = sqBar.classList.contains('show') ? sqBar.offsetHeight : 0;
@@ -842,13 +952,12 @@
       '</div>' +
       '<div class="cs-row" role="listbox" aria-label="Equipped cards"></div>' +
       '<div class="cs-foot">' +
-        '<div class="cs-foot-pick"><button type="button" class="cs-back">' + Icon.svg('prev') + '<span>BACK</span></button><div class="cs-hint"></div></div>' +
+        '<div class="cs-foot-pick"><div class="cs-hint"></div></div>' +
         '<div class="cs-foot-confirm"><button type="button" class="cs-yes">' + Icon.svg('play') + '<span>YES</span></button><button type="button" class="cs-no"><span>NO</span></button></div>' +
       '</div>';
     document.body.appendChild(csEl);
     csEl.querySelector('.cs-yes').addEventListener('click', csGo);
     csEl.querySelector('.cs-no').addEventListener('click', csNo);
-    csEl.querySelector('.cs-back').addEventListener('click', csLeave);
     csEl.querySelector('.cs-x').addEventListener('click', csLeave);
     csEl.addEventListener('pointermove', csOnMove);
     csEl.addEventListener('pointerdown', csOnDown);

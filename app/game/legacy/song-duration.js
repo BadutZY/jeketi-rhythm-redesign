@@ -11,6 +11,12 @@
 //  browser, jadi tidak terbuang saat lagu dimainkan). File non-OGG memakai metadata <audio>.
 //  Format m:ss, dibulatkan ke BAWAH -> sama persis dengan total waktu di menu pause.
 //  Dimuat SETELAH legacy/game, jadi kartu lagu (#song-grid .song-card) sudah ada.
+//
+//  ANIMASI: badge tidak lagi dibuat/dihapus mendadak. Badge muncul dengan animasi pegas
+//  (pop + putaran jarum jam + hitung naik angka + kilau) tepat saat kartunya terlihat di layar
+//  (IntersectionObserver), menunggu animasi intro menu selesai, dan memutar ulang animasi
+//  masuk saat modal Play Song ditutup (berbarengan dengan tombol play). Saat modal dibuka,
+//  badge dianimasikan hilang. Gaya animasi ada di styles/song-duration.css.
 // =====================================================================
 window.SongDuration = (function () {
   var grid = document.getElementById('song-grid');
@@ -23,7 +29,9 @@ window.SongDuration = (function () {
   var CLOCK_SVG =
     '<svg class="song-duration-ico" viewBox="0 0 24 24" aria-hidden="true">' +
     '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.6"/>' +
+    '<g class="song-duration-hand">' +
     '<path d="M12 7.2V12l3.2 2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '</g>' +
     '</svg>';
 
   function fmt(sec) {
@@ -164,6 +172,192 @@ window.SongDuration = (function () {
     pump();
   }
 
+  /* ---------- animasi badge ---------- */
+  var menuEl = document.getElementById('menu-screen');
+  var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var lastRevealAt = 0, staggerIdx = 0;
+
+  function easeOutCubic(x) { return 1 - Math.pow(1 - x, 3); }
+
+  // Angka menghitung naik dari 0:00 ke durasi sebenarnya (tabular-nums -> lebar tetap, tidak goyang).
+  function countUp(el, sec, delayMs) {
+    cancelAnimationFrame(el._sdRaf || 0);
+    clearTimeout(el._sdTimer || 0);
+    if (reduced) { el.textContent = fmt(sec); return; }
+    el.textContent = '0:00';
+    var dur = 750;
+    el._sdTimer = setTimeout(function () {
+      var t0 = performance.now();
+      (function step(now) {
+        var k = Math.min(1, (now - t0) / dur);
+        el.textContent = fmt(sec * easeOutCubic(k));
+        if (k < 1) el._sdRaf = requestAnimationFrame(step);
+        else el.textContent = fmt(sec);
+      })(t0);
+    }, delayMs);
+  }
+
+  // Intro menu (kartu naik satu per satu) masih jalan -> tunda supaya animasi badge tidak terbuang.
+  function menuBusy(card) {
+    return !!(menuEl && (menuEl.classList.contains('mn-in') || menuEl.classList.contains('mn-hold'))) ||
+      !!(card && card.classList.contains('mn-rise'));
+  }
+
+  function playEnter(badge, delayMs) {
+    var t = badge.querySelector('.song-duration-t');
+    badge.style.setProperty('--sd-delay', (delayMs / 1000).toFixed(2) + 's');
+    badge.classList.remove('sd-out');
+    badge.classList.remove('sd-in');
+    void badge.offsetWidth;                 // restart animasi CSS
+    badge.classList.add('sd-in');
+    badge._sdShown = true;
+    if (t && badge._sdSec) countUp(t, badge._sdSec, delayMs + 120);
+  }
+
+  function reveal(card) {
+    var badge = card.querySelector('.song-duration');
+    if (!badge || badge._sdShown || badge._sdAway || !card._sdSeen) return;
+    if (menuBusy(card)) {
+      if (badge._sdWait) return;
+      badge._sdWait = true;
+      setTimeout(function () { badge._sdWait = false; reveal(card); }, 140);
+      return;
+    }
+    var now = performance.now();
+    if (now - lastRevealAt > 450) staggerIdx = 0;
+    lastRevealAt = now;
+    var delay = card.classList.contains('selected') ? 0 : Math.min(staggerIdx++ * 90, 450);
+    playEnter(badge, delay);
+  }
+
+  function hideBadge(badge) {
+    if (!badge._sdShown) { badge.remove(); return; }
+    badge._sdShown = false;
+    badge.classList.remove('sd-in');
+    badge.classList.add('sd-out');
+    var done = function () { if (badge.classList.contains('sd-out')) badge.remove(); };
+    if (reduced) done(); else { badge.addEventListener('animationend', done, { once: true }); setTimeout(done, 450); }
+  }
+
+  var io = ('IntersectionObserver' in window) ? new IntersectionObserver(function (entries) {
+    entries.forEach(function (en) {
+      if (en.isIntersecting) { en.target._sdSeen = true; reveal(en.target); }
+    });
+  }, { threshold: 0.35 }) : null;
+
+  /* ---------- sinkron dengan modal Play Song (#confirm-play) ---------- */
+  // Buka modal  -> badge dianimasikan HILANG (jangan tertinggal di kartu setelah cover terbang).
+  // Tutup modal -> badge MUNCUL lagi berbarengan dengan tombol play kartu (jeda sama dengan cpLabelsShow).
+  var LBL_SEL = '.daily-badge, .song-treasure, .song-stamp, .song-best, .card-play-btn';
+  var modalCard = null;
+
+  function modalSourceCard() {
+    var cv = grid && grid.querySelector('.song-cover.cp-src-empty');
+    return (cv && cv.closest('.song-card')) || (grid && grid.querySelector('.song-card.selected')) || null;
+  }
+
+  function modalOpened() {
+    var card = modalSourceCard();
+    modalCard = card;
+    var badge = card && card.querySelector('.song-duration');
+    if (!badge || !badge._sdShown) return;
+    var t = badge.querySelector('.song-duration-t');
+    if (t) { cancelAnimationFrame(t._sdRaf || 0); clearTimeout(t._sdTimer || 0); if (badge._sdText) t.textContent = badge._sdText; }
+    badge._sdShown = false;
+    badge.classList.remove('sd-in', 'sd-out');
+    void badge.offsetWidth;
+    badge.classList.add('sd-away');
+    badge._sdAway = true;
+  }
+
+  function modalClosed() {
+    var card = modalCard || modalSourceCard();
+    modalCard = null;
+    if (!card) return;
+    var badge = card.querySelector('.song-duration');
+    if (!badge || !badge._sdAway) return;
+    badge._sdAway = false;
+    badge.classList.remove('sd-away');
+    // tombol play adalah label terakhir di kartu -> ikut jeda animasinya (40ms + indeks * 85ms)
+    var n = card.querySelectorAll(LBL_SEL).length;
+    var delay = reduced ? 0 : 40 + Math.max(0, n - 1) * 85;
+    playEnter(badge, delay);
+  }
+
+  /* ---------- sinkron dengan animasi masuk list lagu (transitions.js) ----------
+     Kembali dari MY CARDS / CARD SHOP (atau dari layar judul) list lagu ditahan (.mn-hold) lalu tiap
+     kartu naik (.mn-rise). Badge yang sudah tampil sebelumnya akan memutar ulang animasi CSS-nya
+     begitu layar tampil lagi dan, karena badge memaksa visibility: visible, ia tampil SENDIRIAN
+     sebelum list-nya. Maka: saat intro mulai, semua badge disembunyikan tanpa animasi; saat sebuah
+     kartu mulai naik, badge-nya dimainkan berbarengan dengan kartu itu (jeda mengikuti jeda kartu). */
+  function introOn() {
+    return !!(menuEl && (menuEl.classList.contains('mn-in') || menuEl.classList.contains('mn-hold')));
+  }
+
+  function hideForIntro() {
+    if (!grid) return;
+    Array.prototype.forEach.call(grid.querySelectorAll('.song-duration'), function (badge) {
+      if (badge._sdAway) return;
+      var t = badge.querySelector('.song-duration-t');
+      if (t) { cancelAnimationFrame(t._sdRaf || 0); clearTimeout(t._sdTimer || 0); if (badge._sdText) t.textContent = badge._sdText; }
+      badge._sdShown = false;
+      badge.classList.remove('sd-in', 'sd-out');
+    });
+  }
+
+  function revealAllSeen() {
+    if (!grid) return;
+    Array.prototype.forEach.call(grid.querySelectorAll('.song-card'), function (card) { reveal(card); });
+  }
+
+  function cardRiseDelay(card) {
+    var d = 0;
+    try {
+      var list = card.getAnimations ? card.getAnimations() : [];
+      for (var i = 0; i < list.length; i++) {
+        var dl = list[i].effect && list[i].effect.getTiming ? Number(list[i].effect.getTiming().delay) : 0;
+        if (isFinite(dl)) { d = dl; break; }
+      }
+    } catch (e) {  }
+    return d;
+  }
+
+  if (menuEl && grid && window.MutationObserver) {
+    var introWas = introOn();
+    new MutationObserver(function () {
+      var on = introOn();
+      if (on === introWas) return;
+      introWas = on;
+      if (on) hideForIntro(); else revealAllSeen();
+    }).observe(menuEl, { attributes: true, attributeFilter: ['class'] });
+
+    new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        var card = list[i].target;
+        if (!card.classList || !card.classList.contains('song-card')) continue;
+        var rising = card.classList.contains('mn-rise');
+        if (!rising) { card._sdRise = false; continue; }
+        if (card._sdRise) continue;
+        card._sdRise = true;
+        var badge = card.querySelector('.song-duration');
+        if (!badge || badge._sdShown || badge._sdAway) continue;
+        card._sdSeen = true;
+        playEnter(badge, reduced ? 0 : cardRiseDelay(card) + 300);
+      }
+    }).observe(grid, { attributes: true, attributeFilter: ['class'], subtree: true });
+  }
+
+  var cpEl = document.getElementById('confirm-play');
+  if (cpEl && grid) {
+    var cpWas = cpEl.classList.contains('show');
+    new MutationObserver(function () {
+      var on = cpEl.classList.contains('show');
+      if (on === cpWas) return;
+      cpWas = on;
+      if (on) modalOpened(); else modalClosed();
+    }).observe(cpEl, { attributes: true, attributeFilter: ['class'] });
+  }
+
   /* ---------- badge di kartu ---------- */
   function decorate(card) {
     var song = card && card._song;
@@ -172,7 +366,7 @@ window.SongDuration = (function () {
     var sec = secondsOf(song);
     var badge = cover.querySelector('.song-duration');
     if (!sec) {
-      if (badge) badge.remove();
+      if (badge) hideBadge(badge);
       request(song, card.classList.contains('selected'));
       return;
     }
@@ -180,13 +374,27 @@ window.SongDuration = (function () {
     if (!badge) {
       badge = document.createElement('div');
       badge.className = 'song-duration';
-      badge.innerHTML = CLOCK_SVG + '<span class="song-duration-t"></span>';
+      badge.innerHTML = '<div class="song-duration-pill">' + CLOCK_SVG + '<span class="song-duration-t"></span></div>';
       cover.appendChild(badge);
+    } else if (badge.classList.contains('sd-out')) {
+      badge.classList.remove('sd-out');     // data kembali sebelum animasi keluar selesai
     }
+    badge._sdSec = sec;
     var t = badge.querySelector('.song-duration-t');
-    if (t.textContent !== text) t.textContent = text;
+    if (badge._sdText !== text) {
+      badge._sdText = text;
+      cancelAnimationFrame(t._sdRaf || 0);
+      clearTimeout(t._sdTimer || 0);
+      t.textContent = text;                 // kalau masih tersembunyi, angka diputar saat animasi masuk
+    }
     badge.setAttribute('aria-label', 'Durasi ' + text);
     badge.title = 'Durasi lagu ' + text;
+    if (!card._sdWatched) {
+      card._sdWatched = true;
+      if (io) io.observe(card);
+      else { card._sdSeen = true; }
+    }
+    reveal(card);
   }
 
   function refresh() {
@@ -199,7 +407,9 @@ window.SongDuration = (function () {
     // buildMenu() bisa membangun ulang kartu -> pasang badge lagi otomatis.
     new MutationObserver(function (list) {
       for (var i = 0; i < list.length; i++) {
-        var added = list[i].addedNodes;
+        var m = list[i];
+        if (m.type === 'attributes') continue;
+        var added = m.addedNodes;
         for (var j = 0; j < added.length; j++) {
           var n = added[j];
           if (n.nodeType === 1 && n.classList.contains('song-card')) decorate(n);

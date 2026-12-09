@@ -200,6 +200,7 @@ gameOver.innerHTML = `
       <div class="go-stamp">FAILED</div>
     </div>
     <div class="gameover-song" id="go-song"></div>
+    <div class="go-mods" id="go-mods"></div>
     <div class="gameover-title"><div class="go-title-glow"></div><img src="images/game-over.gif" class="title-img" alt="GAME OVER"></div>
     <div class="gameover-stats">
       <div class="gameover-stat">
@@ -225,6 +226,7 @@ document.body.appendChild(gameOver);
 const goScoreEl = document.getElementById('go-score');
 const goComboEl = document.getElementById('go-combo');
 const goSongEl = document.getElementById('go-song');
+const goModsEl = document.getElementById('go-mods');
 const goCoverEl = document.getElementById('go-cover');
 const btnGoPlayAgain = document.getElementById('btn-go-play-again');
 const btnGoBack = document.getElementById('btn-go-back');
@@ -256,8 +258,9 @@ const GFX_DEFAULT = true;
 const SPEED_SCALE = 2;
 const approachFor = (speed) => Math.round(10000 / (2 + 1.6 * speed));
 let APPROACH_TIME = approachFor(SPEED_DEFAULT);
-const HIT_WINDOWS = { PERFECT: 40, GREAT: 80, GOOD: 130, BAD: 200 };
-const MAX_WINDOW = HIT_WINDOWS.BAD;
+const HIT_WINDOWS_BASE = { PERFECT: 40, GREAT: 80, GOOD: 130, BAD: 200 };
+const HIT_WINDOWS = Object.assign({}, HIT_WINDOWS_BASE);   // dipakai saat bermain; diskalakan oleh mod Easy / Hard Rock
+let MAX_WINDOW = HIT_WINDOWS.BAD;
 const DEFAULT_KEYS = ['KeyD', 'KeyF', 'KeyJ', 'KeyK'];
 const RESERVED_KEYS = ['Escape', 'Tab', 'Enter', 'ArrowLeft', 'ArrowRight'];
 let KEY_TO_LANE = {};
@@ -310,6 +313,14 @@ let judgedCount = 0;
 let perfectStreak = 0;
 let missCount = 0;
 let missLimit = 20;
+/* MODS (lihat legacy/mods.js). RUN_MODS = mod yang dipakai pada run ini (di-snapshot saat startPlayback,
+   jadi tidak berubah di tengah lagu). PLAY_RATE = kecepatan lagu (Half Time 0.75, Double Time / Nightcore 1.5, selain itu 1).
+   MOD_LANE_MAP = pemetaan lajur chart -> lajur layar (Mirror / Random), HD_REVEAL_UNTIL = Hidden: note terlihat lagi sampai waktu ini (setelah MISS). */
+let RUN_MODS = { auto: false, nf: false, sd: false, pf: false, ez: false, hr: false, hd: false, fl: false, ht: false, dt: false, nc: false, mr: false, rd: false };
+let PLAY_RATE = 1;
+let MOD_LANE_MAP = [0, 1, 2, 3];
+let hdRevealUntil = 0;
+const autoUp = [0, 0, 0, 0];   // Autoplay: kapan efek tombol lajur dilepas (Infinity = sedang menahan hold)
 const PERFECTS_PER_HEAL = 50;
 let healCount = 0;
 let scoreMult = 1;
@@ -437,7 +448,7 @@ function resetClock() {
 
 function getSongTime() {
   if (mode === 'paused' || mode === 'countdown' || mode === 'resuming') return frozenTime;
-  if (!useAudio) return performance.now() - wallStart - wallOffset;
+  if (!useAudio) return (performance.now() - wallStart - wallOffset) * PLAY_RATE;
 
   const p = performance.now();
   const raw = music.currentTime * 1000;
@@ -446,10 +457,10 @@ function getSongTime() {
     anchorAudio = raw;
     anchorPerf = p;
   }
-  const est = anchorAudio + (p - anchorPerf);
+  const est = anchorAudio + (p - anchorPerf) * PLAY_RATE;
   if (p !== smoothPerf) {
     const dt = p - smoothPerf;
-    let t = smoothT + dt;
+    let t = smoothT + dt * PLAY_RATE;
     const err = est - t;
     if (DBG && performance.now() - playBeganAt < 10000 && Math.abs(err) > dbg.maxErr) dbg.maxErr = Math.abs(err);
     const aerr = Math.abs(err);
@@ -472,6 +483,87 @@ function getSongTime() {
     smoothPerf = p;
   }
   return smoothT;
+}
+
+/* ---------------------------- MODS: helper gameplay ---------------------------- */
+// Kecepatan lagu (Double Time). defaultPlaybackRate ikut diset karena browser mereset playbackRate
+// ke nilai default setiap kali `src` diganti. Pitch dijaga supaya lagunya cepat, bukan cempreng.
+function applyPlayRate() {
+  try {
+    music.defaultPlaybackRate = PLAY_RATE;
+    music.playbackRate = PLAY_RATE;
+    // Nightcore: pitch ikut naik. Mod kecepatan lain (dan kecepatan normal) menjaga pitch.
+    const keepPitch = !(RUN_MODS.nc && PLAY_RATE !== 1);
+    if ('preservesPitch' in music) music.preservesPitch = keepPitch;
+    else if ('webkitPreservesPitch' in music) music.webkitPreservesPitch = keepPitch;
+    else if ('mozPreservesPitch' in music) music.mozPreservesPitch = keepPitch;
+  } catch (e) {  }
+}
+
+// Easy / Hard Rock: skala jendela hit. Dipanggil sekali di startPlayback (setelah RUN_MODS di-snapshot).
+function applyHitWindows() {
+  const T = window.Mods && Mods.TUNE;
+  const k = !T ? 1 : RUN_MODS.ez ? T.EZ_WINDOW : RUN_MODS.hr ? T.HR_WINDOW : 1;
+  for (const key in HIT_WINDOWS_BASE) HIT_WINDOWS[key] = Math.round(HIT_WINDOWS_BASE[key] * k);
+  MAX_WINDOW = HIT_WINDOWS.BAD;
+}
+
+// Mirror / Random: pemetaan lajur chart -> lajur layar. Random diacak ulang setiap run, tapi tetap sama sepanjang lagu.
+function buildLaneMap() {
+  let m = [0, 1, 2, 3];
+  if (RUN_MODS.mr) m = [3, 2, 1, 0];
+  else if (RUN_MODS.rd) {
+    do {
+      m = [0, 1, 2, 3];
+      for (let i = 3; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = m[i]; m[i] = m[j]; m[j] = t;
+      }
+    } while (m[0] === 0 && m[1] === 1 && m[2] === 2 && m[3] === 3);   // jangan sampai hasilnya sama dengan aslinya
+  }
+  MOD_LANE_MAP = m;
+}
+
+// Life (batas miss) mengikuti Easy / Hard Rock.
+function modMissLimit(base) {
+  const T = window.Mods && Mods.TUNE;
+  if (!T) return base;
+  if (RUN_MODS.ez) return Math.max(1, Math.round(base * T.EZ_LIFE));
+  if (RUN_MODS.hr) return Math.max(5, Math.round(base * T.HR_LIFE));
+  return base;
+}
+
+// Gagal di tengah lagu (mod PERFECT): tampilkan dulu judgement terakhir, lalu Game Over.
+function failRun() {
+  if (mode !== 'playing') return;
+  try { flushHitFx(); } catch (e) {  }
+  triggerGameOver();
+}
+
+// Dipanggil setiap kali ada MISS (note terlewat / hold terlepas).
+function missFailCheck() {
+  if (mode !== 'playing') return;
+  if (RUN_MODS.auto) return;
+  if (RUN_MODS.sd || RUN_MODS.pf) { triggerGameOver(); return; }
+  if (RUN_MODS.nf) return;
+  if (missCount >= missLimit) triggerGameOver();
+}
+
+// Autoplay: tekan note dengan selisih waktu 0 ms (selalu PERFECT, tidak bergantung frame rate).
+function autoPress(lane, ms) {
+  setLanePressed(lane, true);
+  autoUp[lane] = ms === Infinity ? Infinity : performance.now() + ms;
+}
+function autoHit(n) {
+  if (n.judged || n.holding) return;
+  if (n.dur > 0) { startHold(n, 0, 0); autoPress(n.lane, Infinity); }
+  else { judgeTap(n, 0); autoPress(n.lane, 90); }
+}
+function autoRelease() {
+  const t = performance.now();
+  for (let i = 0; i < 4; i++) {
+    if (autoUp[i] && autoUp[i] <= t) { autoUp[i] = 0; setLanePressed(i, false); }
+  }
 }
 
 function startUpdateLoop() {
@@ -613,6 +705,7 @@ function setHudVisible(visible) {
   if (!visible && window.Shop) Shop.hideHud();
   scoreEl.style.display = visible ? '' : 'none';
   lifeEl.classList.toggle('show', visible);
+  if (window.Mods) Mods.hudVisible(visible);
 }
 
 function hideTransientHud() {
@@ -625,6 +718,7 @@ function hideTransientHud() {
 }
 
 function hideAllOverlays() {
+  PLAY_RATE = 1; applyPlayRate();
   try { exitHighScoreView(); } catch (e) {  }
   optionEl.classList.remove('show');
   results.classList.remove('show');
@@ -1453,6 +1547,7 @@ results.innerHTML = `
           </div>
           <div class="results-song" id="final-song"></div>
           <div class="results-artist fin-only" id="final-artist"></div>
+          <div class="rl-mods" id="final-mods"></div>
           <div class="rl-grade-row">
             <div class="rl-center" id="final-center"></div>
             <div class="rl-points" id="final-points"></div>
@@ -1530,6 +1625,14 @@ const btnBack = document.getElementById('btn-back');
 const finStage = results.querySelector('.fin-stage');
 const finConfetti = results.querySelector('.fin-confetti');
 const finArtistEl = document.getElementById('final-artist');
+const finalModsEl = document.getElementById('final-mods');
+// chip mod (AUTO / NF / SD / PF / DT) di bawah judul lagu pada layar hasil & high score
+function fillResultMods(arr) {
+  if (!finalModsEl) return;
+  const o = {};
+  (arr || []).forEach((id) => { o[id] = true; });
+  finalModsEl.innerHTML = window.Mods ? Mods.chipsHtml(o, false) : '';
+}
 const finAccBarEl = document.getElementById('final-acc-bar');
 const finComboBarEl = document.getElementById('final-combo-bar');
 const finJudgeBarEl = document.getElementById('judge-bar');
@@ -1767,10 +1870,10 @@ function showResultsNow() {
   const grade = gradeFor(acc, score);
   const fullCombo = stats.MISS === 0 && judgedCount > 0;
   const allPerfect = fullCombo && stats.BAD === 0 && stats.GREAT === 0 && stats.GOOD === 0;
-  if (window.Leaderboard) { try { Leaderboard.onResults(currentSong, score, acc); } catch (e) {  } }
+  if (window.Leaderboard && !RUN_MODS.auto) { try { Leaderboard.onResults(currentSong, score, acc); } catch (e) {  } }
 
   let isRecord = false;
-  if (currentSong) {
+  if (currentSong && !RUN_MODS.auto) {
     const prev = loadBest(currentSong.id);
     isRecord = !prev || score > (prev.score || 0);
     if (isRecord) {
@@ -1781,6 +1884,7 @@ function showResultsNow() {
           score, combo: maxCombo, acc, grade, fc: fullCombo, ap: allPerfect,
           stats: { PERFECT: stats.PERFECT, GREAT: stats.GREAT, GOOD: stats.GOOD, BAD: stats.BAD, MISS: stats.MISS },
           bonus: sr ? sr.bonus : 0,
+          mods: window.Mods ? Mods.list(RUN_MODS) : [],
           cards: sr && sr.cards ? sr.cards.map(cd => ({ id: cd.id, tier: cd.tier, center: !!cd.center })) : []
         }
       });
@@ -1816,6 +1920,7 @@ function showResultsNow() {
   finalRecordEl.classList.remove('show');
   finalPointsEl.innerHTML = '';
   finalPointsEl.classList.remove('show');
+  fillResultMods(window.Mods ? Mods.list(RUN_MODS) : []);
 
   results.classList.remove('show');
   void results.offsetWidth;
@@ -1867,18 +1972,26 @@ function showResultsNow() {
   }
 
   let dailyBonus = false;
-  if (window.Daily) {
+  if (window.Daily && !RUN_MODS.auto) {
     try {
       dailyBonus = !!(currentSong && Daily.isFeatured(currentSong.id));
       Daily.onRun({ songId: currentSong && currentSong.id, grade, fullCombo, allPerfect, maxCombo, perfects: stats.PERFECT, score });
     } catch (e) {  }
   }
-  if (window.Points) {
+  if (RUN_MODS.auto) {
+    // Autoplay: tidak ada point, tidak ada rekor, tidak ada progres daily
+    finalPointsEl.innerHTML = '<div class="rl-pt-none"><b>AUTOPLAY</b><span>NO POINTS EARNED</span></div>';
+    afterMs(1450, () => finalPointsEl.classList.add('show'));
+  } else if (window.Points) {
     let earned = Points.earnFor(grade, fullCombo, allPerfect);
+    // Bonus mod: mod yang membuat game lebih sulit menambah point, yang lebih mudah mengurangi (lihat Mods.PTS di mods.js).
+    const modMult = window.Mods ? Mods.pointMult(RUN_MODS) : 1;
+    if (modMult !== 1) earned = Math.round(earned * modMult);
     if (dailyBonus) earned = Math.round(earned * Daily.FEATURED_MULT);
     Points.add(earned);
     finalPointsEl.innerHTML =
       '<div class="rl-pt-line">' + POINT_LOGO_HTML + '<span class="rl-pt-amt">+' + earned.toLocaleString('en-US') + '</span></div>' +
+      (modMult !== 1 ? '<div class="rl-pt-mods ' + (modMult > 1 ? 'up' : 'down') + '">MODS ' + Mods.fmtMult(modMult) + '</div>' : '') +
       (dailyBonus ? '<div class="rl-pt-daily">\u2605 DAILY +50%</div>' : '');
     afterMs(1450, () => finalPointsEl.classList.add('show'));
   }
@@ -2104,6 +2217,7 @@ function showGameOverScreen(prog) {
 
   goReset();
   if (goSongEl) goSongEl.textContent = songLabel();
+  if (goModsEl) goModsEl.innerHTML = window.Mods ? Mods.chipsHtml(RUN_MODS, false) : '';
   setCoverImage(goCoverEl, currentSong);
 
   goScoreEl.textContent = '0';
@@ -2169,8 +2283,8 @@ function fillPauseInfo() {
   const total = songLengthMs();
   const now = Math.max(0, total > 0 ? Math.min(total, frozenTime || 0) : (frozenTime || 0));
   const k = total > 0 ? Math.min(1, now / total) : 0;
-  psNowEl.textContent = fmtClock(now);
-  psTotalEl.textContent = total > 0 ? fmtClock(total) : '--:--';
+  psNowEl.textContent = fmtClock(now / PLAY_RATE);
+  psTotalEl.textContent = total > 0 ? fmtClock(total / PLAY_RATE) : '--:--';
   pauseOverlay.dataset.k = k.toFixed(4);
   psFillEl.style.width = (k * 100).toFixed(2) + '%';
   psKnobEl.style.left = (k * 100).toFixed(2) + '%';
@@ -2356,7 +2470,7 @@ function endCountdown() {
     resyncNotes(getSongTime());
     for (let i = 0; i < active.length; i++) {
       const n = active[i];
-      if (n.holding && !n.judged && !pressedLanes.has(n.lane)) breakHold(n);
+      if (n.holding && !n.judged && !RUN_MODS.auto && !pressedLanes.has(n.lane)) breakHold(n);
     }
   };
 
@@ -2364,6 +2478,7 @@ function endCountdown() {
     if (played || done) return;
     played = true;
     clearTimeout(seekTimer);
+    applyPlayRate();
     const p = music.play();
     if (p && p.then) p.then(go, go);
     else go();
@@ -2386,6 +2501,7 @@ function endCountdown() {
 }
 
 function releaseAllInputs() {
+  autoUp.fill(0);
   pressedLanes.clear();
   activeTouches.clear();
   for (let i = 0; i < 4; i++) setLanePressed(i, false);
@@ -2403,6 +2519,7 @@ function backToSongSelect() {
   music.pause();
   music.removeAttribute('src');
   try { music.load(); } catch (e) {  }
+  PLAY_RATE = 1; applyPlayRate();
   freeSongBlob();
   mode = 'idle';
   clearNotes();
@@ -3561,6 +3678,11 @@ function drawField(now, dt) {
   const LM = !!(TH && TH.byLane);
   const v = LM ? 0 : tierVariant();
   const spr0 = NOTE_SPR[v];
+  const MT = window.Mods && Mods.TUNE;
+  const hdOn = !!(RUN_MODS.hd && MT), flOn = !!(RUN_MODS.fl && MT);
+  // Hidden: setelah MISS, note terlihat normal lagi (hdK = 1), lalu memudar kembali di 500 ms terakhir.
+  const hdK = hdOn && hdRevealUntil > wall ? Math.min(1, (hdRevealUntil - wall) / 500) : 0;
+  if (flOn) drawFlashlightDim(c, MT);
   if (spr0) {
     const cols = noteCols(), colr0 = cols[v];
     for (let i = 0; i < active.length; i++) {
@@ -3569,7 +3691,18 @@ function drawField(now, dt) {
       const spr = LM ? NOTE_SPR[n.lane] : spr0, colr = LM ? cols[n.lane] : colr0;
       const tHead = (now - (n.time - APPROACH_TIME)) / APPROACH_TIME;
       if (tHead < 0) continue;
-      const na = (tHead < 0.12 ? tHead / 0.12 : 1) * introNoteK;
+      let na = (tHead < 0.12 ? tHead / 0.12 : 1) * introNoteK;
+      if (!n.holding) {                      // note yang sedang ditahan (hold) selalu terlihat penuh
+        if (hdOn) {                          // HIDDEN: memudar sebelum garis
+          const f = (tHead - MT.HD_FADE_START) / (MT.HD_FADE_END - MT.HD_FADE_START);
+          const ma = 1 - (f < 0 ? 0 : f > 1 ? 1 : f);
+          na *= ma + (1 - ma) * hdK;
+        } else if (flOn) {                   // FLASHLIGHT: baru tampak saat sudah dekat garis
+          const f = (tHead - MT.FL_FADE_START) / (MT.FL_FADE_END - MT.FL_FADE_START);
+          na *= f < 0 ? 0 : f > 1 ? 1 : f;
+        }
+        if (na < 0.012) continue;
+      }
       if (na !== c.globalAlpha) c.globalAlpha = na;
       if (n.dur > 0) {
         const tTail = Math.max(0, (now - (n.time + n.dur - APPROACH_TIME)) / APPROACH_TIME);
@@ -3662,6 +3795,24 @@ function drawField(now, dt) {
     c.drawImage(spr, px - sz / 2, py - sz / 2, sz, sz);
   }
   c.globalAlpha = 1;
+}
+
+// Flashlight: bagian atas lintasan digelapkan (cache gradient per layout).
+let flGrad = null, flGradVer = -1, flGradDark = -1;
+function drawFlashlightDim(c, T) {
+  const F = FIELD;
+  const yEnd = yAt(timeToScale(T.FL_FADE_START));
+  if (!(yEnd > 2)) return;
+  if (!flGrad || flGradVer !== layoutVer || flGradDark !== T.FL_DARK) {
+    const y0 = Math.min(F.yH, yEnd - 1);
+    flGrad = c.createLinearGradient(0, y0, 0, yEnd);
+    flGrad.addColorStop(0, 'rgba(6, 3, 16, ' + T.FL_DARK + ')');
+    flGrad.addColorStop(1, 'rgba(6, 3, 16, 0)');
+    flGradVer = layoutVer; flGradDark = T.FL_DARK;
+  }
+  c.globalAlpha = 1;
+  c.fillStyle = flGrad;
+  c.fillRect(0, 0, F.W, yEnd);
 }
 
 const partSprCache = {};
@@ -5630,7 +5781,7 @@ function buildQueue(chart) {
     if (!Number.isFinite(time) || !Number.isInteger(lane) || lane < 0 || lane > 3) return;
     const dur = Number(c.duration);
     queue.push({
-      time, lane,
+      time, lane: MOD_LANE_MAP[lane],
       dur: dur > 0 ? dur : 0,
       judged: false, holding: false,
       lastTick: 0, headJ: null,
@@ -5658,6 +5809,7 @@ function removeNote(n) {
 }
 
 function laneDown(lane) {
+  if (RUN_MODS.auto) return;   // Autoplay: input pemain diabaikan
   if (mode === 'countdown') {
     pressedLanes.add(lane);
     setLanePressed(lane, true);
@@ -5695,6 +5847,7 @@ function laneDown(lane) {
 }
 
 function laneUp(lane) {
+  if (RUN_MODS.auto) return;
   if (pressedLanes.has(lane)) {
     pressedLanes.delete(lane);
     setLanePressed(lane, false);
@@ -5810,7 +5963,7 @@ function judgeTap(n, signedDiff) {
 
   stats[name]++;
   judgedCount++;
-  if (n.treasure && !treasureGot) {
+  if (n.treasure && !treasureGot && !RUN_MODS.auto) {
     treasureGot = true;
     if (window.Treasure) Treasure.secured();
   }
@@ -5823,6 +5976,7 @@ function judgeTap(n, signedDiff) {
 
   queueHitFx(HFX_TAP, n.lane, name, signedDiff, combo, burst);
   if (name === 'BAD') removeNote(n); else removeNoteAnimated(n);
+  if (RUN_MODS.pf && name !== 'PERFECT') failRun();   // mod PERFECT
 }
 
 function startHold(n, diffMs, signedDiff) {
@@ -5836,6 +5990,7 @@ function startHold(n, diffMs, signedDiff) {
   n.lastTick = Math.round(getSongTime());
   if (n.el) n.el.classList.add('holding');
   queueHitFx(HFX_HOLD_START, n.lane, name, signedDiff, combo, burst);
+  if (RUN_MODS.pf && name !== 'PERFECT') failRun();   // mod PERFECT
 }
 
 function completeHold(n) {
@@ -5855,13 +6010,16 @@ function completeHold(n) {
 
   queueHitFx(HFX_HOLD_END, n.lane, 'PERFECT', 0, combo, false);
   removeNoteAnimated(n);
+  if (RUN_MODS.auto) autoUp[n.lane] = performance.now() + 70;
 }
 
 function breakCombo(missSoundShake) {
   const brokenCombo = combo;
+  if (RUN_MODS.hd) hdRevealUntil = performance.now() + (window.Mods ? Mods.TUNE.HD_REVEAL_MS : 3000);   // HIDDEN: note terlihat lagi setelah MISS
   combo = 0;
   perfectStreak = 0;
   missCount++;
+  if (RUN_MODS.nf && missCount > missLimit) missCount = missLimit;   // No Fail: life berhenti di 0
   stats.MISS++;
   judgedCount++;
 
@@ -5880,19 +6038,21 @@ function breakHold(n) {
   flashJudgementLine(n.lane, 'miss');
   breakCombo({ color: '#c22303', shake: 2.4 });
   removeNote(n);
-  if (missCount >= missLimit) triggerGameOver();
+  missFailCheck();
 }
 
 function registerMiss(n) {
   flashJudgementLine(n.lane, 'miss');
   breakCombo({ color: '#8a0f1f', shake: 2 });
   removeNote(n);
-  if (missCount >= missLimit) triggerGameOver();
+  missFailCheck();
 }
 
 function resetRunState() {
   score = 0; scoreExact = 0; combo = 0; maxCombo = 0; displayScore = 0;
   missCount = 0; healCount = 0;
+  hdRevealUntil = 0;
+  autoUp.fill(0);
   wallOffset = 0;
   kick = 0;
   stats = { PERFECT: 0, GREAT: 0, GOOD: 0, BAD: 0, MISS: 0 };
@@ -6137,14 +6297,20 @@ function startPlayback() {
   applySongVolume(currentSong);
   releaseAllInputs();
 
+  RUN_MODS = window.Mods ? Mods.snapshot() : {};
+  PLAY_RATE = window.Mods ? Mods.rate(RUN_MODS) : 1;
+  applyPlayRate();
+  applyHitWindows();
+  buildLaneMap();
+  if (window.Mods) Mods.hud(RUN_MODS);
   resetRunState();
   scoreMult = 1;
   if (window.Shop) { const run = Shop.beginRun(currentSong); scoreMult = run.mult; }
-  missLimit = Math.min(20, Math.max(10, Math.ceil(currentChart.length * 0.05)));
+  missLimit = modMissLimit(Math.min(20, Math.max(10, Math.ceil(currentChart.length * 0.05))));
   updateLife();
   buildQueue(currentChart);
   { const total = perfectRunTotal(); scoreNorm = total > 0 ? BASE_MAX_SCORE / total : 1; }
-  setupTreasure();
+  if (RUN_MODS.auto) { treasureNote = null; treasureGot = false; } else setupTreasure();
   setComboHidden();
   document.body.dataset.tier = 0;
   petals.clear();
@@ -6209,6 +6375,7 @@ function startPlayback() {
     music.muted = false;
     music.currentTime = 0;
     wallStart = performance.now();
+    applyPlayRate();
     const p = music.play();
     const checkSound = () => {
       if (token !== playToken || mode !== 'playing' || !useAudio || document.hidden) return;
@@ -6621,6 +6788,7 @@ confirmEl.innerHTML = `
       </div>
       <div class="cp-links">
         <button type="button" class="cp-hs">${Icon.svg('trophy')}<span class="cp-hs-t">HIGH SCORE</span></button>
+        ${window.Mods ? '<button type="button" class="cp-hs cp-mods" aria-haspopup="dialog">' + Mods.buttonInner() + '</button>' : ''}
       </div>
     </div>
   </div>`;
@@ -6635,6 +6803,8 @@ const cpBest = confirmEl.querySelector('.cp-best');
 const cpImg = confirmEl.querySelector('.cp-cover img'), cpYes = confirmEl.querySelector('.cp-yes'), cpNo = confirmEl.querySelector('.cp-no');
 const cpX = confirmEl.querySelector('.cp-x');
 const cpHs = confirmEl.querySelector('.cp-hs'), cpHsText = confirmEl.querySelector('.cp-hs-t');
+const cpMods = confirmEl.querySelector('.cp-mods');
+if (window.Mods) Mods.syncButton();
 let confirmSong = null;
 let cpState = 'closed';
 let cpTimer = 0, cpTimer2 = 0;
@@ -6845,6 +7015,7 @@ function askPlay(song) {
   { const sc0 = cpSourceCard(song), si = sc0 && sc0.querySelector('.song-cover img'); if (si && si.complete && si.naturalWidth) cpImg.style.display = 'block'; }
   confirmEl.classList.remove('out', 'behind');
   confirmEl.classList.add('show');
+  if (window.Mods) Mods.syncButton();
   cpSyncSquad();
   cpState = 'open';
   try { ensureAudio(); UI_SND.ask(); } catch (e) {  }
@@ -6957,6 +7128,11 @@ cpYes.addEventListener('click', () => { const s = confirmSong; if (!s || cpState
 cpNo.addEventListener('click', () => closeConfirm('no'));
 cpX.addEventListener('click', () => closeConfirm('no'));
 confirmEl.addEventListener('click', (e) => { if (e.target === confirmEl || e.target === cpBackdrop) denyPlay(); });
+if (cpMods) cpMods.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (cpState !== 'open' || !confirmSong || !window.Mods) return;
+  Mods.open();
+});
 cpHs.addEventListener('click', () => {
   if (cpState !== 'open' || !confirmSong) return;
   if (!openHighScoreView(confirmSong)) {
@@ -7062,6 +7238,7 @@ function openHighScoreView(song) {
   finalPointsEl.innerHTML = '';
   finalPointsEl.classList.remove('show');
   fillResultCenter({ cards: r.cards || [] });
+  fillResultMods(r.mods);
 
   const cpOpen = cpState === 'open';
   const fromRect = cpOpen ? cpCover.getBoundingClientRect() : null;
@@ -7282,7 +7459,6 @@ optionEl.innerHTML = `
     </div>
     <div class="opt-foot">
       <span class="opt-saved">${Icon.svg('check')}<span>AUTO-SAVED</span></span>
-      <button type="button" class="opt-done">${Icon.svg('check')}<span>DONE</span></button>
     </div>
   </div>`;
 document.body.appendChild(optionEl);
@@ -7458,7 +7634,7 @@ function openOptions() {
   optionEl.classList.add('show');
   startSpeedDemo();
   optReadyT = setTimeout(() => optionEl.classList.add('ready'), 1100);
-  setTimeout(() => { if (optionEl.classList.contains('show')) optionEl.querySelector('.opt-done').focus({ preventScroll: true }); }, 60);
+  setTimeout(() => { if (optionEl.classList.contains('show')) optTabEls[optTabIdx].focus({ preventScroll: true }); }, 60);
 }
 function closeOptions() {
   if (!optionEl.classList.contains('show')) return;
@@ -7473,7 +7649,6 @@ optCard.addEventListener('transitionend', (e) => {
 });
 
 document.getElementById('option-btn').addEventListener('click', openOptions);
-optionEl.querySelector('.opt-done').addEventListener('click', closeOptions);
 optionEl.querySelector('.opt-x').addEventListener('click', closeOptions);
 optRanges.forEach((r) => r.addEventListener('input', () => {
   paintRange(r);
@@ -7637,6 +7812,8 @@ document.addEventListener('keydown', (e) => {
     return;
   }
 
+  if (window.Mods && Mods.isOpen()) { Mods.onKey(e); return; }
+
   if (confirmEl.classList.contains('show')) {
     if (e.code === 'Escape') { e.preventDefault(); denyPlay(); }
     return;
@@ -7743,7 +7920,7 @@ function update(ts) {
   while (spawnIdx < queue.length && queue[spawnIdx].time - APPROACH_TIME - SPAWN_LEAD <= now) {
     const n = queue[spawnIdx++];
     if (n.judged) continue;
-    if (!n.holding && now - n.time > MAX_WINDOW) {
+    if (!RUN_MODS.auto && !n.holding && now - n.time > MAX_WINDOW) {
       registerMiss(n);
       if (mode !== 'playing') return;
       continue;
@@ -7755,6 +7932,11 @@ function update(ts) {
   for (let i = active.length - 1; i >= 0; i--) {
     const n = active[i];
     if (n.judged) { active.splice(i, 1); continue; }
+
+    if (RUN_MODS.auto && !n.holding && now >= n.time) {
+      autoHit(n);
+      if (n.judged) { active.splice(i, 1); continue; }
+    }
 
     if (!n.holding && now - n.time > MAX_WINDOW) {
       registerMiss(n);
@@ -7781,6 +7963,7 @@ function update(ts) {
   }
 
   flushHitFx();
+  if (RUN_MODS.auto) autoRelease();
 
   if (displayScore !== score) {
     const diff = score - displayScore;

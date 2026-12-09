@@ -26,6 +26,7 @@
 - [Tentang](#tentang)
 - [Fitur Utama](#fitur-utama)
 - [Memulai](#memulai)
+- [Dukungan Controller](#dukungan-controller)
 - [Skrip yang Tersedia](#skrip-yang-tersedia)
 - [Cara Bermain](#cara-bermain)
 - [Sistem Kartu](#sistem-kartu)
@@ -112,6 +113,27 @@ Font Baloo 2, Fredoka, dan M PLUS Rounded 1c dimuat dari Google Fonts, sehingga 
 
 ---
 
+## Dukungan Controller
+
+Game otomatis mendeteksi controller (Xbox, PlayStation, atau controller generik berpetakan standar). Cukup tekan tombol apa saja setelah terhubung. Ikon tombol di layar mengikuti perangkat terakhir yang dipakai: ikon Xbox, ikon PlayStation, atau keycap keyboard.
+
+| Aksi | Xbox | PlayStation | Keyboard |
+|---|---|---|---|
+| Pindah fokus menu | D-pad / stik kiri | D-pad / stik kiri | - |
+| Pilih / Play | A | Cross | Enter / Space |
+| Kembali / Tutup | B | Circle | Esc |
+| Jelajah lagu | Kiri / Kanan, LT / RT loncat 5 lagu | Kiri / Kanan, L2 / R2 loncat 5 lagu | Panah kiri / kanan |
+| Shop / My Cards / Daily | X / Y / LB | Square / Triangle / L1 | - |
+| Sort / Option | View / Menu | Share / Options | - |
+| Ganti tab (Option, My Cards) | LB / RB | L1 / R1 | - |
+| Pause saat bermain | Menu | Options | Esc |
+
+Tombol lajur bawaan controller: X (atau D-pad kiri), A (atau D-pad bawah), B (atau D-pad kanan), Y (atau D-pad atas). Semua tombol (termasuk bumper, trigger, klik stik, dan arah stik) bisa dipasang ke lajur lewat **Option > CONTROLS**. Pengaturan disimpan di `localStorage` (`jeketi.padkeys`).
+
+Ikon ada di `public/images/controller/{xbox,ps,keyboard}/`. Logika ada di `app/game/legacy/gamepad.js` dan gaya di `app/styles/controller.css`.
+
+---
+
 ## Skrip yang Tersedia
 
 | Skrip | Deskripsi |
@@ -186,7 +208,7 @@ jeketi-rhythm-next/
 │   └── styles/                   # Seluruh stylesheet game
 │
 ├── public/                       # Hanya aset
-│   ├── images/                   # GIF UI, ilustrasi, cards/, cover/
+│   ├── images/                   # GIF UI, ilustrasi, cards/, cover/, controller/ (ikon Xbox/PS/Keyboard)
 │   ├── music/                    # <id>.ogg
 │   ├── charts/                   # <id>.js (window.CHART_DATA = [...])
 │   ├── fonts/                    # font1.otf, font2.otf

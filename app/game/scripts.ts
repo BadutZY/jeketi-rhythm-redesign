@@ -18,10 +18,12 @@ export const SCRIPTS = [
   "legacy/shop",
   "legacy/daily",
   "legacy/credits",
+  "legacy/mods", //     mod permainan: Autoplay, No Fail, Sudden Death, Perfect, Double Time   (app/game/legacy/mods.js)
   "legacy/game",
   "legacy/song-duration", // badge durasi lagu di kartu pilih lagu   (app/game/legacy/song-duration.js)
   "legacy/leaderboard",
   "legacy/gifts",
+  "legacy/gamepad", //  dukungan controller + ikon tombol Xbox/PS/Keyboard   (app/game/legacy/gamepad.js)
 ] as const;
 
 export type ScriptId = (typeof SCRIPTS)[number];
