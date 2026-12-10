@@ -914,6 +914,15 @@
 
   function onFirstPlay() {
     if (claimed()) return;
+    // Pemain baru menekan PLAY: transitions.js menitipkan posisi tombol play + waktu klik,
+    // supaya layar pilih oshi langsung tersambung dengan animasi keluar layar judul.
+    const intro = window.__oshiIntro || null;
+    window.__oshiIntro = null;
+    if (intro && window.Shop && Shop.pickOshi && !Shop.getOshi()) {
+      // starter pack dibuka di bawah layar oshi yang sedang memudar -> menyambung tanpa jeda
+      Shop.pickOshi(() => { giveOshiCard(); if (!claimed()) open('starter'); }, { intro });
+      return;
+    }
     setTimeout(() => {
       if (claimed()) return;
       if (window.Shop && !Shop.getOshi()) Shop.pickOshi(() => { giveOshiCard(); setTimeout(() => open('starter'), 350); });

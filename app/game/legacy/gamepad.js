@@ -255,7 +255,9 @@
   document.body.appendChild(pauseHintEl);
 
   // lencana tombol yang menempel di sudut kiri atas tombol header layar pilih lagu
-  var BADGES = [['shop-btn', 2], ['my-cards-btn', 3], ['option-btn', BTN_MENU], ['daily-btn', 4], ['sort-btn', 8], ['back-to-main-btn', 1]];
+  // [id atau selector (diawali '.'), indeks tombol, layer]. Layer bawaan 'songs'; 'pack' = tombol Skip buka kartu
+  // (Y menempel di sudut tombol Skip, sama seperti tombol-tombol menu utama).
+  var BADGES = [['shop-btn', 2], ['my-cards-btn', 3], ['option-btn', BTN_MENU], ['daily-btn', 4], ['sort-btn', 8], ['back-to-main-btn', 1], ['.pk-skip', 3, 'pack']];
   var badgesEl = document.createElement('div');
   badgesEl.id = 'gp-badges';
   badgesEl.setAttribute('aria-hidden', 'true');
@@ -334,11 +336,15 @@
     return s;
   }
   function modeNow() { try { return mode; } catch (e) { return 'idle'; } }
+  // Layar PILIH OSHI (shop.js) membuka window.OshiPick selama tampil.
+  function oshiOpen() { try { return !!(window.OshiPick && window.OshiPick.open()); } catch (e) { return false; } }
+  function oshiState() { try { return window.OshiPick ? window.OshiPick.state() : 'done'; } catch (e) { return 'done'; } }
   function layer() {
     try { if (exitBusy) return 'busy'; } catch (e) { /* abaikan */ }
     var m = modeNow();
     if (m === 'playing' || m === 'countdown') return 'play';
     if (m === 'starting') return 'busy';
+    if (oshiOpen()) return 'oshi'; // layar PILIH OSHI (di atas starter pack & menu lagu)
     if (document.getElementById('pack-overlay')) return 'pack';
     if (document.getElementById('tz')) return 'tz';
     try { if (hsView) return 'ui'; } catch (e) { /* abaikan */ }
@@ -714,6 +720,7 @@
       return;
     }
     if (L === 'busy') return;
+    if (L === 'oshi') { oshiPress(btn); return; }
     if (L === 'pack') {
       if (btn === 0 || btn === 1 || btn === BTN_MENU || btn === 15) sendKey('Enter', 'Enter');
       else if (btn === 3 || btn === 2) { var sk = document.querySelector('.pk-skip'); if (sk && usable(sk)) sk.click(); }
@@ -756,8 +763,36 @@
     }
   }
 
+  // PILIH OSHI: kiri/kanan = ganti kartu, LB/RB = ganti team, LT/RT = loncat 5, A = pilih, B = batal
+  function oshiPress(btn) {
+    var P = window.OshiPick;
+    if (!P) return;
+    var st = oshiState();
+    if (st === 'intro' || st === 'done') return;
+    var left = btn === 14 || btn === 100, right = btn === 15 || btn === 101;
+    if (st === 'confirm') {
+      if (left) P.move(-1);
+      else if (right) P.move(1);
+      else if (btn === 0 || btn === BTN_MENU) P.choose();
+      else if (btn === 1) P.back();
+      return;
+    }
+    if (left) P.step(-1);
+    else if (right) P.step(1);
+    else if (btn === 4) P.team(-1);
+    else if (btn === 5) P.team(1);
+    else if (btn === 6) P.step(-5);
+    else if (btn === 7) P.step(5);
+    else if (btn === 0 || btn === BTN_MENU) P.choose();
+  }
+
   var lastNav = { axis: '', t: 0 };
   function navPress(dir, L, isRepeat) {
+    if (L === 'oshi') {
+      if (dir === 'left') oshiPress(14);
+      else if (dir === 'right') oshiPress(15);
+      return;
+    }
     var axis = (dir === 'left' || dir === 'right') ? 'h' : 'v';
     var now = performance.now();
     // D-pad fisik sering menekan 2 arah sekaligus saat miring: abaikan sumbu lain yang muncul <70 ms setelahnya
@@ -828,7 +863,7 @@
     }
     if (newest) {
       var hn = held[newest];
-      var delay = hn.rep ? (L === 'songs' && !songRing ? 120 : 105) : 380;
+      var delay = hn.rep ? (L === 'oshi' ? (oshiState() === 'confirm' ? 260 : 135) : L === 'songs' && !songRing ? 120 : 105) : (L === 'oshi' ? 340 : 380);
       if (now - hn.tl >= delay) { hn.tl = now; hn.rep = true; navPress(newest, L, true); }
     }
     // stik kanan: gulir wadah yang bisa digulir
@@ -837,6 +872,15 @@
       var sc = scrollRegion(focusEl);
       if (sc) sc.scrollTop += ry * 18;
     }
+    // stik kanan kiri/kanan di layar oshi = geser cepat
+    if (L === 'oshi' && oshiState() === 'browse') {
+      var orx = st.rx || 0;
+      if (Math.abs(orx) > 0.6) {
+        var oh = held.ors;
+        if (!oh) { held.ors = { t0: now, tl: now }; oshiPress(orx > 0 ? 15 : 14); }
+        else if (now - oh.tl > 95) { oh.tl = now; oshiPress(orx > 0 ? 15 : 14); }
+      } else delete held.ors;
+    } else delete held.ors;
     // stik kanan kiri/kanan di layar lagu = loncat cepat
     if (L === 'songs' && !songRing) {
       var rx = st.rx || 0;
@@ -878,7 +922,7 @@
     // sinkronkan layer + petunjuk
     var L = layer();
     var osig = overlaySig();
-    var sig = L + '|' + osig + '|' + device + '|' + padType + '|' + (any ? 1 : 0);
+    var sig = L + '|' + osig + '|' + device + '|' + padType + '|' + (any ? 1 : 0) + (L === 'oshi' ? '|' + oshiState() : '');
     if (sig !== layerSig) {
       var structural = (L + '|' + osig) !== lastStruct;   // lapisan/overlay berubah (bukan sekadar ganti perangkat)
       lastStruct = L + '|' + osig;
@@ -932,15 +976,19 @@
     title: [['confirm', 'Play']],
     songs: [['hnav', 'Browse'], ['jump', 'Skip 5'], ['confirm', 'Select']],
     ui: [['nav', 'Move'], ['confirm', 'Select'], ['back', 'Back']],
-    pack: [['confirm', 'Next'], ['y', 'Skip']],
-    tz: [['confirm', 'Continue']]
+    pack: [['confirm', 'Next']], // Skip (Y) = lencana yang menempel di tombol Skip, lihat BADGES
+    tz: [['confirm', 'Continue']],
+    oshi: [['hnav', 'Browse'], ['tabs', 'Team'], ['confirm', 'Choose']],
+    oshiConfirm: [['hnav', 'Move'], ['confirm', 'Select'], ['back', 'Cancel']]
   };
   var HINTS_KB = {
     title: [['confirm', 'Play']],
     songs: [['hnav', 'Browse'], ['confirm', 'Select']],
     ui: [['back', 'Back']],
     pack: [['confirm', 'Next']],
-    tz: [['confirm', 'Continue']]
+    tz: [['confirm', 'Continue']],
+    oshi: [['hnav', 'Browse'], ['confirm', 'Choose']],
+    oshiConfirm: [['hnav', 'Move'], ['confirm', 'Select'], ['back', 'Cancel']]
   };
   function actGlyphs(act, set) {
     if (set === 'kb') return (KB_ACT[act] || []).map(function (c) { return kbGlyphHTML(c, 'gp-g-sm'); }).join('');
@@ -968,7 +1016,11 @@
     if (!show) { hintsEl.classList.remove('on'); return; }
     var set = device === 'kb' ? 'kb' : padType;
     var table = device === 'kb' ? HINTS_KB : HINTS_PAD;
-    var rows = (table[L] || table.ui).slice();
+    if (L === 'oshi') {
+      var ost = oshiState();
+      if (ost !== 'browse' && ost !== 'confirm') { hintsEl.classList.remove('on'); return; } // tunggu animasi masuk selesai
+    }
+    var rows = (L === 'oshi' && oshiState() === 'confirm' ? table.oshiConfirm : table[L] || table.ui).slice();
     if (L === 'ui' && device === 'pad') {
       try {
         if (optionEl && optionEl.classList.contains('show')) { rows = [['nav', 'Move'], ['confirm', 'Select'], ['back', 'Close'], ['tabs', 'Tab']]; }
@@ -1008,7 +1060,9 @@
   }
 
   function updateBadges(L) {
-    var on = L === 'songs' && device === 'pad' && !menuIntroBusy();
+    var onSongs = L === 'songs' && !menuIntroBusy();
+    var onPack = L === 'pack';
+    var on = device === 'pad' && (onSongs || onPack);
     if (!on) {
       if (badgesEl.classList.contains('on')) badgesEl.classList.remove('on');
       // reset supaya animasi pop-in lencana main lagi saat muncul setelah menu selesai
@@ -1020,12 +1074,17 @@
       badgeCells.forEach(function (c, i) { c.innerHTML = padGlyphHTML(BADGES[i][1]); });
     }
     for (var i = 0; i < BADGES.length; i++) {
-      var el = document.getElementById(BADGES[i][0]);
       var cell = badgeCells[i];
+      var lay = BADGES[i][2] || 'songs';
+      if ((lay === 'songs' && !onSongs) || (lay === 'pack' && !onPack)) { cell.classList.remove('vis'); continue; }
+      var key = BADGES[i][0];
+      var el = key.charAt(0) === '.' ? document.querySelector(key) : document.getElementById(key);
       var vis = false;
       if (el && el.offsetWidth > 0) {
         var r = el.getBoundingClientRect();
-        if (r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < window.innerHeight && getComputedStyle(el).visibility !== 'hidden') {
+        var cs = getComputedStyle(el);
+        // tombol Skip pack memudar masuk: lencana baru muncul saat tombolnya sudah terlihat jelas
+        if (r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < window.innerHeight && cs.visibility !== 'hidden' && (lay !== 'pack' || parseFloat(cs.opacity) > 0.7)) {
           var size = Math.max(26, Math.min(38, r.height * 0.5));
           var x = Math.max(3, r.left - size * 0.3);
           var y = Math.max(3, r.top - size * 0.5);

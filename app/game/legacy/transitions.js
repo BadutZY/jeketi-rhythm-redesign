@@ -9,6 +9,9 @@
 //   1) header (BACK, OPTION, SORT, SHOP, judul, MY CARDS, DAILY, poin, CREDITS) turun dari atas
 //   2) daftar lagu ditahan (visibility hidden) selama tahap 1
 //   3) kartu tengah naik dengan pegas, lalu kartu lain keluar dari belakangnya (kipas)
+//
+// Pemain baru (belum punya oshi): PLAY -> kertas judul jatuh di atas layar PILIH OSHI yang mekar
+// dari tombol play; menu lagu baru masuk setelah oshi dipilih + starter pack selesai.
 (function () {
   'use strict';
 
@@ -943,6 +946,55 @@
   // milik game.js dipanggil -> layar belum pindah -> animasi langsung dibatalkan (bug sebelumnya).
   // Karena itu pengecekan dilakukan di listener fase bubble (jalan SETELAH handler game.js,
   // masih di event yang sama sehingga tidak ada frame yang terlewat), dengan setTimeout sebagai cadangan.
+  // ------------------------------------------------------------------
+  // Pemain baru: PLAY -> layar PILIH OSHI (bukan langsung Pick a Song)
+  // Kertas judul tetap jatuh seperti biasa, tetapi menu lagu DITAHAN (body.op-first) dan
+  // layar oshi mekar dari tombol play (lihat pickOshi di shop.js). Menu lagu baru masuk
+  // dengan animasi lengkapnya setelah oshi dipilih DAN starter pack selesai dibuka.
+  // ------------------------------------------------------------------
+  var firstTimer = 0;
+
+  function needsOshiIntro() {
+    try {
+      return !!(
+        window.Packs && Packs.needsStarter && Packs.needsStarter() &&
+        window.Shop && Shop.pickOshi && Shop.getOshi && !Shop.getOshi() &&
+        !document.querySelector('.oshi-pick')
+      );
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function endFirst(animate) {
+    clearInterval(firstTimer);
+    firstTimer = 0;
+    if (!document.body.classList.contains('op-first')) return;
+    if (!animate || !shown(menu)) {
+      document.body.classList.remove('op-first');
+      return;
+    }
+    var t0 = performance.now();
+    var id = armMenuIn(t0); // header + daftar lagu ditahan dulu (mn-hold, sq-hold)...
+    document.body.classList.remove('op-first'); // ...baru menu dibuka, di frame yang sama
+    orderHeader();
+    scheduleCards(id, t0);
+  }
+
+  // Tunggu sampai layar oshi dan starter pack sudah tidak ada, lalu jalankan masuknya menu lagu.
+  function waitFirst() {
+    clearInterval(firstTimer);
+    var begun = performance.now();
+    var saw = false;
+    firstTimer = setInterval(function () {
+      var busy = document.querySelector('.oshi-pick') || document.getElementById('pack-overlay');
+      if (busy) saw = true;
+      var el = performance.now() - begun;
+      if (busy || el < 900 || (!saw && el < 2500)) return;
+      endFirst(true);
+    }, 120);
+  }
+
   var pending = null;
 
   function finishPending() {
@@ -950,14 +1002,20 @@
     if (!p) return;
     pending = null;
     if (p.kind === 'play') {
+      window.__oshiIntro = null; // sudah dipakai (atau tidak dipakai) oleh packs.js
       // layar belum pindah (game menolak / ada overlay) -> batalkan supaya tidak ada "kedip"
       if (shown(main) || !shown(menu)) {
         dropGhost(p.ghost);
         clearMenuIn();
+        if (p.first) endFirst(false);
         return;
       }
       mainGhost = p.ghost;
       playTitleExit(p.ghost);
+      if (p.first) {
+        waitFirst();
+        return;
+      }
       orderHeader();
       scheduleCards(p.id, p.t0);
     } else {
@@ -1003,10 +1061,30 @@
         if (!shown(main)) return;
         main.classList.remove('mm-first'); // intro pertama sudah lewat
         var t0 = performance.now();
+        var first = needsOshiIntro();
+        var pbr = null;
+        if (first) {
+          var pb = main.querySelector('#play-btn');
+          pbr = pb ? pb.getBoundingClientRect() : null;
+        }
         dropBackGhosts();
         menu.style.removeProperty('--hd');
         var gm = makeGhost(main, 'main');
         main.style.removeProperty('--mm-off');
+        if (first) {
+          // kertas judul jatuh DI ATAS layar oshi yang sedang mekar
+          gm.style.zIndex = '1550';
+          window.__oshiIntro = {
+            x: pbr ? pbr.left + pbr.width / 2 : window.innerWidth / 2,
+            y: pbr ? pbr.top + pbr.height / 2 : window.innerHeight / 2,
+            t0: t0
+          };
+          clearMenuIn();
+          document.body.classList.add('op-first');
+          pending = { kind: 'play', ghost: gm, first: true, t0: t0 };
+          setTimeout(finishPending, 0);
+          return;
+        }
         var id = armMenuIn(t0);
         pending = { kind: 'play', ghost: gm, id: id, t0: t0 };
         setTimeout(finishPending, 0);
@@ -1016,6 +1094,7 @@
       // ---- Pick a Song -> Title ----
       if (t.closest('#back-to-main-btn')) {
         if (!shown(menu)) return;
+        endFirst(false);
         dropBackGhosts();
         dropGhost(mainGhost);
         var layout = snapshotLayout();

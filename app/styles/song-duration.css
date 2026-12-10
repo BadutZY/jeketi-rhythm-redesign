@@ -165,6 +165,14 @@ body.carousel-scrolling #song-grid .song-card.selected .song-duration-pill::afte
   animation-play-state: paused !important;
 }
 
+/* ---------------- PEMAIN BARU: MENU LAGU DITAHAN ---------------- */
+/* Selama layar PILIH OSHI / starter pack (body.op-first) badge durasi tidak boleh tampil sama sekali.
+   Tanpa aturan ini, .sd-in / .sd-away memaksa visibility: visible dan badge bocor di atas layar oshi. */
+body.op-first .song-duration,
+body.op-first .song-duration.sd-in,
+body.op-first .song-duration.sd-out,
+body.op-first .song-duration.sd-away { visibility: hidden !important; opacity: 0 !important; animation: none !important; }
+
 /* ---------------- MODAL PLAY SONG DIBUKA ---------------- */
 /* Badge mengecil, naik sedikit, lalu memudar. Cover kartu sedang dikosongkan (visibility: hidden)
    selama animasi terbang, jadi badge dipaksa tetap tampak sampai animasinya selesai. */

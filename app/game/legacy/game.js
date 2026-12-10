@@ -1438,18 +1438,112 @@ function audioMimeOf(url) {
   try { if (localStorage.getItem(KEY)) return; } catch (e) {  }
   let sawStarter = false, timer = 0;
   const needsStarter = () => { try { return !!(window.Packs && Packs.needsStarter()); } catch (e) { return false; } };
+  // ---- tampilan modal INFO (animasi masuk / keluar, semua gaya ada di <style id="info-notice-css">) ----
+  // Urutan masuk: latar memburam -> kartu melompat naik (pegas) -> ikon "i" berputar masuk + cincin berdenyut
+  // -> huruf judul jatuh satu per satu -> kata pesan muncul berurutan -> tombol OK memantul masuk -> kilau menyapu.
+  // Keluar: kartu menyusut naik & memudar, latar jernih lagi. Mode "kurangi gerakan" = tanpa animasi.
+  const CSS_ID = 'info-notice-css';
+  const CSS = `
+.inf-ov{position:fixed;inset:0;z-index:2147483400;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;perspective:900px;
+  background:rgba(0,0,0,.62);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);animation:inf-bg-in .5s ease-out both}
+.inf-ov.out{animation:inf-bg-out .36s ease-in both;pointer-events:none}
+.inf-burst{position:absolute;left:50%;top:50%;width:min(130vw,900px);aspect-ratio:1;margin:calc(min(130vw,900px)/-2) 0 0 calc(min(130vw,900px)/-2);border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,204,51,.32) 0%,rgba(255,204,51,.12) 32%,transparent 62%);animation:inf-burst-in .9s cubic-bezier(.2,.8,.3,1) .1s both}
+.inf-card{position:relative;max-width:520px;width:100%;padding:50px 26px 24px;border-radius:20px;text-align:center;box-sizing:border-box;color:#f3ecd8;
+  font-family:var(--font-ui,Fredoka,system-ui,sans-serif);background:linear-gradient(165deg,#255036 0%,#1d3a2a 55%,#16301f 100%);border:3px solid #ffcc33;
+  box-shadow:0 14px 44px rgba(0,0,0,.65),0 0 0 1px rgba(255,243,176,.25) inset,0 0 36px rgba(255,204,51,.22);transform-origin:50% 90%;animation:inf-card-in .8s cubic-bezier(.2,.9,.3,1) both}
+.inf-ov.out .inf-card{animation:inf-card-out .36s cubic-bezier(.5,0,.85,.4) both}
+.inf-shine{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
+.inf-shine::before{content:'';position:absolute;top:-25%;bottom:-25%;left:0;width:38%;background:linear-gradient(105deg,transparent,rgba(255,255,255,.26),transparent);
+  transform:translateX(-170%) skewX(-14deg);animation:inf-shine 5s ease-in-out 1s infinite}
+.inf-ico{position:absolute;left:50%;top:-34px;width:68px;height:68px;margin-left:-34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 35% 30%,#fff3b0,#ffd34d 45%,#e8a400);border:3px solid #fff3b0;color:#5a3a00;box-shadow:0 6px 16px rgba(0,0,0,.5),0 0 22px rgba(255,204,51,.6);
+  font:900 38px/1 var(--font-ui,Fredoka,system-ui,sans-serif);animation:inf-ico-in .85s cubic-bezier(.2,1.2,.3,1) .28s both}
+.inf-ico b{display:block;font:inherit;transform:translateY(-1px);animation:inf-ico-bob 2.4s ease-in-out 1.3s infinite}
+.inf-ico::before,.inf-ico::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:3px solid rgba(255,211,77,.8);pointer-events:none;opacity:0;animation:inf-ring 2.4s ease-out 1.1s infinite}
+.inf-ico::after{animation-delay:2.3s}
+.inf-title{font-size:22px;font-weight:900;letter-spacing:4px;color:#ffcc33;margin:6px 0 10px;text-shadow:0 2px 0 rgba(0,0,0,.35),0 0 14px rgba(255,204,51,.45)}
+.inf-title i{display:inline-block;font-style:normal;animation:inf-letter .6s cubic-bezier(.3,1.5,.5,1) calc(.62s + var(--i) * .08s) both}
+.inf-msg{font-size:17px;line-height:1.5}
+.inf-msg i{display:inline-block;font-style:normal;white-space:pre;animation:inf-word .5s cubic-bezier(.2,.9,.3,1) calc(.85s + var(--i) * .035s) both}
+.inf-ok{position:relative;overflow:hidden;margin-top:18px;font:inherit;font-weight:900;font-size:18px;letter-spacing:2px;padding:.5em 2em;border-radius:99px;border:3px solid #fff3b0;
+  background:linear-gradient(180deg,#ffd34d,#e8a400);color:#fff;text-shadow:0 2px 0 rgba(120,70,0,.5);cursor:pointer;-webkit-tap-highlight-color:transparent;
+  box-shadow:0 4px 0 #b67a00,0 8px 16px rgba(0,0,0,.4);transition:transform .15s cubic-bezier(.3,1.6,.5,1),box-shadow .15s,filter .15s;
+  animation:inf-ok-in .6s cubic-bezier(.2,1.4,.35,1) var(--ok,1.9s) both,inf-ok-glow 1.8s ease-in-out calc(var(--ok,1.9s) + .7s) infinite}
+.inf-ok::after{content:'';position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(105deg,transparent,rgba(255,255,255,.7),transparent);transform:translateX(-180%) skewX(-16deg);
+  animation:inf-ok-shine 2.6s ease-in-out calc(var(--ok,1.9s) + .9s) infinite}
+.inf-ok:hover{transform:translateY(-2px) scale(1.05);filter:brightness(1.07)}
+.inf-ok:active{transform:translateY(3px) scale(.96);box-shadow:0 1px 0 #b67a00,0 3px 8px rgba(0,0,0,.4)}
+.inf-ok:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.inf-sp{position:absolute;left:var(--x);top:var(--y);width:var(--s,10px);height:var(--s,10px);margin:calc(var(--s,10px) / -2) 0 0 calc(var(--s,10px) / -2);pointer-events:none;color:#ffe27a;
+  filter:drop-shadow(0 0 5px #ffcc33);animation:inf-spark 3.2s ease-in-out var(--d,1s) infinite both}
+.inf-sp svg{display:block;width:100%;height:100%;fill:currentColor}
+@keyframes inf-bg-in{from{background:rgba(0,0,0,0);-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}}
+@keyframes inf-bg-out{to{background:rgba(0,0,0,0);-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}}
+@keyframes inf-burst-in{from{opacity:0;transform:scale(.2)}60%{opacity:1}to{opacity:.85;transform:scale(1)}}
+@keyframes inf-card-in{0%{opacity:0;transform:translateY(80px) scale(.62) rotateX(24deg)}50%{opacity:1;transform:translateY(-12px) scale(1.045) rotateX(-3deg)}72%{transform:translateY(3px) scale(.99) rotateX(1deg)}100%{opacity:1;transform:none}}
+@keyframes inf-card-out{0%{opacity:1;transform:none}30%{transform:translateY(6px) scale(1.03)}100%{opacity:0;transform:translateY(-70px) scale(.7) rotateX(-12deg)}}
+@keyframes inf-ico-in{0%{opacity:0;transform:scale(0) rotate(-200deg)}60%{opacity:1;transform:scale(1.25) rotate(14deg)}80%{transform:scale(.93) rotate(-5deg)}100%{opacity:1;transform:none}}
+@keyframes inf-ico-bob{0%,100%{transform:translateY(-1px)}50%{transform:translateY(-4px) scale(1.06)}}
+@keyframes inf-ring{0%{opacity:.9;transform:scale(1)}70%,100%{opacity:0;transform:scale(1.9)}}
+@keyframes inf-letter{0%{opacity:0;transform:translateY(-22px) scale(1.8) rotate(-8deg);filter:blur(3px)}100%{opacity:1;transform:none;filter:blur(0)}}
+@keyframes inf-word{0%{opacity:0;transform:translateY(10px);filter:blur(3px)}100%{opacity:1;transform:none;filter:blur(0)}}
+@keyframes inf-ok-in{0%{opacity:0;transform:translateY(18px) scale(.4)}60%{opacity:1;transform:translateY(-4px) scale(1.12)}100%{opacity:1;transform:none}}
+@keyframes inf-ok-glow{0%,100%{box-shadow:0 4px 0 #b67a00,0 8px 16px rgba(0,0,0,.4),0 0 0 rgba(255,211,77,0)}50%{box-shadow:0 4px 0 #b67a00,0 8px 16px rgba(0,0,0,.4),0 0 22px rgba(255,211,77,.85)}}
+@keyframes inf-ok-shine{0%{transform:translateX(-180%) skewX(-16deg)}40%,100%{transform:translateX(420%) skewX(-16deg)}}
+@keyframes inf-shine{0%{transform:translateX(-170%) skewX(-14deg)}30%,100%{transform:translateX(420%) skewX(-14deg)}}
+@keyframes inf-spark{0%{opacity:0;transform:translateY(8px) scale(.2) rotate(0)}25%{opacity:1;transform:translateY(-2px) scale(1) rotate(60deg)}60%{opacity:.8;transform:translateY(-12px) scale(.7) rotate(120deg)}100%{opacity:0;transform:translateY(-24px) scale(.2) rotate(180deg)}}
+@media (max-width:480px){.inf-card{padding:48px 18px 20px}.inf-msg{font-size:15.5px}}
+@media (prefers-reduced-motion:reduce){.inf-ov,.inf-ov *,.inf-ov *::before,.inf-ov *::after{animation:none!important;transition:none!important}.inf-sp,.inf-burst{display:none}}
+`;
+  const SPARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0l2.6 9.4L24 12l-9.4 2.6L12 24l-2.6-9.4L0 12l9.4-2.6z"/></svg>';
   const show = () => {
+    if (document.querySelector('.inf-ov')) return;
+    if (!document.getElementById(CSS_ID)) {
+      const st = document.createElement('style');
+      st.id = CSS_ID;
+      st.textContent = CSS;
+      document.head.appendChild(st);
+    }
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const letters = 'INFO'.split('').map((c, i) => '<i style="--i:' + i + '">' + c + '</i>').join('');
+    const words = MSG.split(/(\s+)/).filter((w) => w !== '');
+    let n = 0;
+    const msgHtml = words.map((w) => /^\s+$/.test(w) ? w : '<i style="--i:' + (n++) + '">' + esc(w) + '</i>').join('');
+    const okAt = (0.85 + n * 0.035 + 0.35).toFixed(2) + 's';
+    const sparks = [[8, 14, 9, 1.0], [93, 22, 12, 1.5], [4, 62, 7, 2.1], [97, 70, 9, 1.2], [20, 96, 11, 1.8], [80, 98, 8, 2.4], [50, -4, 8, 1.4]]
+      .map((p) => '<span class="inf-sp" style="--x:' + p[0] + '%;--y:' + p[1] + '%;--s:' + p[2] + 'px;--d:' + p[3] + 's">' + SPARK + '</span>').join('');
     const el = document.createElement('div');
-    el.style.cssText = 'position:fixed;inset:0;z-index:2147483400;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:20px;box-sizing:border-box';
-    el.innerHTML = '<div style="max-width:520px;width:100%;padding:22px 24px;border-radius:18px;text-align:center;background:#1d3a2a;border:3px solid #ffcc33;box-shadow:0 8px 30px rgba(0,0,0,.6);color:#f3ecd8;font-family:var(--font-ui,Fredoka,system-ui,sans-serif)">' +
-      '<div style="font-size:22px;font-weight:900;letter-spacing:2px;color:#ffcc33;margin-bottom:10px">INFO</div>' +
-      '<div style="font-size:17px;line-height:1.45"></div>' +
-      '<button type="button" style="margin-top:18px;font:inherit;font-weight:900;font-size:18px;letter-spacing:2px;padding:.5em 2em;border-radius:99px;border:3px solid #fff3b0;background:linear-gradient(180deg,#ffd34d,#e8a400);color:#fff;cursor:pointer">OK</button></div>';
-    el.querySelector('div > div:nth-child(2)').textContent = MSG;
-    el.querySelector('button').onclick = () => {
-      try { localStorage.setItem(KEY, '1'); } catch (e) {  }
-      el.remove();
+    el.className = 'inf-ov';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', 'inf-t');
+    el.innerHTML = '<div class="inf-burst"></div><div class="inf-card" style="--ok:' + okAt + '">' +
+      '<div class="inf-shine"></div>' + sparks +
+      '<div class="inf-ico"><b>i</b></div>' +
+      '<div class="inf-title" id="inf-t" aria-label="INFO">' + letters + '</div>' +
+      '<div class="inf-msg">' + msgHtml + '</div>' +
+      '<button type="button" class="inf-ok">OK</button></div>';
+    const btn = el.querySelector('.inf-ok');
+    let closing = false;
+    const onKey = (e) => {
+      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape' || e.code === 'Space') {
+        e.preventDefault(); e.stopPropagation(); close();
+      }
     };
+    const close = () => {
+      if (closing) return;
+      closing = true;
+      try { localStorage.setItem(KEY, '1'); } catch (e) {  }
+      window.removeEventListener('keydown', onKey, true);
+      el.classList.add('out');
+      let gone = false;
+      const rm = () => { if (gone) return; gone = true; el.remove(); };
+      el.addEventListener('animationend', (ev) => { if (ev.target === el) rm(); });
+      setTimeout(rm, 480);
+    };
+    btn.addEventListener('click', close);
+    window.addEventListener('keydown', onKey, true);
     document.body.appendChild(el);
   };
   timer = setInterval(() => {

@@ -198,8 +198,16 @@ window.SongDuration = (function () {
   }
 
   // Intro menu (kartu naik satu per satu) masih jalan -> tunda supaya animasi badge tidak terbuang.
+  // Pemain baru: menu lagu ditahan (body.op-first) selama layar PILIH OSHI + starter pack,
+  // jadi badge juga harus ikut tertahan (badge memaksa visibility: visible sehingga bisa
+  // "bocor" tampil di atas layar oshi kalau tidak dijaga).
+  function holdFirst() {
+    return !!(document.body && document.body.classList.contains('op-first'));
+  }
+
   function menuBusy(card) {
-    return !!(menuEl && (menuEl.classList.contains('mn-in') || menuEl.classList.contains('mn-hold'))) ||
+    return holdFirst() ||
+      !!(menuEl && (menuEl.classList.contains('mn-in') || menuEl.classList.contains('mn-hold'))) ||
       !!(card && card.classList.contains('mn-rise'));
   }
 
@@ -217,6 +225,7 @@ window.SongDuration = (function () {
   function reveal(card) {
     var badge = card.querySelector('.song-duration');
     if (!badge || badge._sdShown || badge._sdAway || !card._sdSeen) return;
+    if (holdFirst()) return;               // ditahan sampai oshi dipilih (dilanjutkan oleh observer di bawah)
     if (menuBusy(card)) {
       if (badge._sdWait) return;
       badge._sdWait = true;
@@ -291,7 +300,8 @@ window.SongDuration = (function () {
      sebelum list-nya. Maka: saat intro mulai, semua badge disembunyikan tanpa animasi; saat sebuah
      kartu mulai naik, badge-nya dimainkan berbarengan dengan kartu itu (jeda mengikuti jeda kartu). */
   function introOn() {
-    return !!(menuEl && (menuEl.classList.contains('mn-in') || menuEl.classList.contains('mn-hold')));
+    return holdFirst() ||
+      !!(menuEl && (menuEl.classList.contains('mn-in') || menuEl.classList.contains('mn-hold')));
   }
 
   function hideForIntro() {
@@ -324,12 +334,17 @@ window.SongDuration = (function () {
 
   if (menuEl && grid && window.MutationObserver) {
     var introWas = introOn();
-    new MutationObserver(function () {
+    var onIntroChange = function () {
       var on = introOn();
       if (on === introWas) return;
       introWas = on;
       if (on) hideForIntro(); else revealAllSeen();
-    }).observe(menuEl, { attributes: true, attributeFilter: ['class'] });
+    };
+    new MutationObserver(onIntroChange).observe(menuEl, { attributes: true, attributeFilter: ['class'] });
+    // body.op-first (pemain baru memilih oshi): badge disembunyikan dan baru dimainkan
+    // bersama animasi masuk menu lagu setelah oshi dipilih.
+    new MutationObserver(onIntroChange).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    if (introWas) hideForIntro();
 
     new MutationObserver(function (list) {
       for (var i = 0; i < list.length; i++) {
@@ -342,6 +357,7 @@ window.SongDuration = (function () {
         var badge = card.querySelector('.song-duration');
         if (!badge || badge._sdShown || badge._sdAway) continue;
         card._sdSeen = true;
+        if (holdFirst()) continue;
         playEnter(badge, reduced ? 0 : cardRiseDelay(card) + 300);
       }
     }).observe(grid, { attributes: true, attributeFilter: ['class'], subtree: true });
