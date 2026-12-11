@@ -1,6 +1,6 @@
-import GameShell from "./GameShell";
-import GameLoader from "./GameLoader";
-import ComboMeter from "./ComboMeter";
+import ComboMeter from "./components/ComboMeter";
+import GameLoader from "./components/GameLoader";
+import GameShell from "./components/GameShell";
 
 export default function Page() {
   return (

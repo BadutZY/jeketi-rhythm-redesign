@@ -1,0 +1,143 @@
+/* ==========================================================================
+   EXIT TRANSITION
+   --------------------------------------------------------------------------
+   Transisi keluar dari permainan / hasil ke Pick a Song (#exit-fx).
+   ========================================================================== */
+
+/* ==========================================================================
+   TRANSISI KELUAR GAME (#exit-fx)
+   EXIT dari pause / finish / game over -> tirai pink turun -> menu pilih lagu.
+   Semua gerak dijalankan dari game.js (exRun); file ini hanya tampilan.
+   ========================================================================== */
+#exit-fx {
+  position: fixed; inset: 0; z-index: 3000;
+  display: none;
+  overflow: hidden;
+  pointer-events: auto;        /* memblok klik selama transisi */
+  touch-action: none;
+  cursor: progress;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#exit-fx.on { display: block; }
+
+/* crossfade untuk prefers-reduced-motion */
+#exit-fx .ex-fade {
+  position: absolute; inset: 0;
+  background: #3a2140;
+  opacity: 0;
+}
+
+/* tirai: beberapa panel yang turun dari tengah ke tepi */
+#exit-fx .ex-panels { position: absolute; inset: 0; }
+
+#exit-fx .ex-panels i {
+  position: absolute; top: 0; bottom: 0;
+  transform: translateY(-110%);
+  background:
+    radial-gradient(rgba(255, 255, 255, .2) 1.6px, transparent 1.9px) 0 0 / 22px 22px,
+    linear-gradient(180deg, #ffa6cb 0%, #ff5b9b 55%, #e0488a 100%);
+  box-shadow: inset 2px 0 0 rgba(255, 255, 255, .28), inset -2px 0 0 rgba(194, 59, 121, .35);
+  will-change: transform;
+}
+
+#exit-fx .ex-panels i:nth-child(even) { filter: brightness(1.06) saturate(1.05); }
+
+/* bibir bawah tirai */
+#exit-fx .ex-panels i::after {
+  content: '';
+  position: absolute; left: 0; right: 0; bottom: -14px; height: 14px;
+  background: #fff;
+  border-radius: 0 0 14px 14px;
+  box-shadow: 0 5px 0 #c23b79, 0 12px 22px rgba(30, 8, 40, .35);
+}
+
+/* cahaya + sinar yang berputar pelan di tengah */
+#exit-fx .ex-glow {
+  position: absolute; inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 44%),
+    radial-gradient(circle at 50% 50%, rgba(255, 226, 122, .3), transparent 62%);
+}
+
+#exit-fx .ex-rays {
+  position: absolute; left: 50%; top: 45%;
+  width: max(160vw, 160vh); height: max(160vw, 160vh);
+  translate: -50% -50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .2) 0deg 6deg, transparent 6deg 18deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, .5) 30%, transparent 62%);
+  mask-image: radial-gradient(circle, #000 0%, rgba(0, 0, 0, .5) 30%, transparent 62%);
+  animation: ex-rays-spin 24s linear infinite;
+  will-change: transform;
+}
+
+@keyframes ex-rays-spin { to { rotate: 360deg; } }
+
+/* gelombang saat cover tiba / mendarat */
+#exit-fx .ex-ring {
+  position: fixed; z-index: 2;
+  box-sizing: border-box;
+  border: 4px solid #fff;
+  border-radius: 14%;
+  box-shadow: 0 0 22px rgba(255, 255, 255, .8);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* cover lagu yang "terbang" (ukuran & posisi diatur dari JS) */
+#exit-fx .ex-cover {
+  position: fixed; z-index: 3;
+  display: none;
+  box-sizing: border-box;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 16px 38px rgba(90, 20, 60, .42), 0 0 0 3px rgba(255, 255, 255, .9);
+  transform-origin: 50% 50%;
+  pointer-events: none;
+}
+
+#exit-fx .ex-cover img {
+  display: block; width: 100%; height: 100%;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+#exit-fx .ex-cover .results-cover-fallback {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; height: 100%;
+  font-size: calc(var(--ex-b, 200px) * .36);
+  color: #e0488a;
+  background: #ffe6f0;
+  border-radius: 4px;
+}
+
+/* judul lagu di bawah cover */
+#exit-fx .ex-title {
+  position: fixed; z-index: 4; left: 0; right: 0;
+  display: flex; justify-content: center;
+  padding: 0 4vw;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#exit-fx .ex-title span {
+  display: inline-flex; align-items: center; gap: .45em;
+  max-width: 82vw;
+  padding: .5em 1.2em;
+  font: 800 clamp(13px, 2.6vh, 22px)/1.1 'Fredoka', var(--font-game), sans-serif;
+  letter-spacing: .03em;
+  color: #3a2140;
+  background: #fff;
+  border-radius: 999px;
+  box-shadow: 0 4px 0 #d3c6db, 0 10px 22px rgba(30, 8, 40, .3);
+}
+
+#exit-fx .ex-title b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+#exit-fx .ex-title .ic { flex: none; width: 1.15em; height: 1.15em; color: #ff5b9b; vertical-align: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  #exit-fx .ex-rays { animation: none; }
+}

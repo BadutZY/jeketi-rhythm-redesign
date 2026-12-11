@@ -1,0 +1,77 @@
+/* ==========================================================================
+   FOUNDATION
+   --------------------------------------------------------------------------
+   Reset, variabel :root (warna, font), html / body dan gaya dasar elemen.
+   ========================================================================== */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  max-width: 100vw;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+html {
+  background: #05020a;
+}
+
+html {
+  background: #05020a;
+}
+
+:root {
+  --font-ui: 'GameFont1', 'Arial Rounded MT Bold', sans-serif;
+  --font-text: 'GameFont2', 'Verdana', sans-serif;
+
+  --font-game: 'Baloo 2', 'Segoe UI', sans-serif;
+  --font-impact: 'M PLUS Rounded 1c', 'Arial Black', sans-serif;
+
+  --paper: #fdfbf7;
+  --wood: #8b5a2b;
+  --tape: rgba(255, 255, 255, 0.7);
+  --tape-color: rgba(255, 230, 150, 0.6);
+
+  --pink: #ff66a3;
+  --blue: #5dbcf2;
+  --green: #3cb54a;
+  --yellow: #ffd633;
+  --gold: #ffcc33;
+  --red: #e6212a;
+  --black: #111111;
+  --white: #ffffff;
+
+  --sakura: #ff6ba6;
+  --sky: #4da8ff;
+  --mint: #66d9a8;
+}
+
+body {
+  background-color: #2f5a40;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.1) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.25) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.25) 2px, transparent 2px);
+  background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
+  font-family: var(--font-text);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body { overscroll-behavior: none; }
+
+@keyframes cc-aura { 0%, 100% { transform: scale(.9); } 50% { transform: scale(1.18); } }
+
+html.play-phone body { background: #05020a; }
+
+.option-pill {
+  text-shadow: 0 2px 0 rgba(20, 70, 130, .35);
+  background: linear-gradient(180deg, #8fd3ff, #4aa8e8);
+  border-color: rgba(20, 70, 130, .25);
+}

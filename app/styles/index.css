@@ -1,0 +1,99 @@
+/* ==========================================================================
+   STYLES - TITIK MASUK
+   --------------------------------------------------------------------------
+   Satu file CSS = satu fitur (folder = area fitur). File ini hanya mengimpor.
+
+   PENTING: urutan import di bawah adalah urutan cascade. Urutan ini sudah
+   dihitung supaya setiap aturan yang bisa saling menimpa tetap berada pada
+   urutan aslinya. Bila menambah aturan baru, taruh di file fiturnya; bila
+   harus memindah urutan import, periksa aturan yang menarget elemen yang sama.
+   ========================================================================== */
+
+
+/* ---- base ---- */
+@import "./base/fonts.css";
+@import "./base/buttons.css";
+@import "./base/foundation.css";
+@import "./base/overlay-card.css";
+@import "./base/rotate-hint.css";
+@import "./base/screen-motion.css";
+@import "./base/icons.css";
+
+/* ---- title ---- */
+@import "./title/title-screen.css";
+
+/* ---- song-select ---- */
+@import "./song-select/song-select.css";
+@import "./song-select/menu-buttons.css";
+@import "./song-select/song-duration.css";
+
+/* ---- play-modal ---- */
+@import "./play-modal/confirm-play.css";
+
+/* ---- gameplay ---- */
+@import "./gameplay/playfield.css";
+@import "./gameplay/hud.css";
+@import "./gameplay/play-intro.css";
+@import "./gameplay/song-fx.css";
+
+/* ---- pause ---- */
+@import "./pause/pause-menu.css";
+
+/* ---- results ---- */
+@import "./results/results-screen.css";
+
+/* ---- game-over ---- */
+@import "./game-over/game-over.css";
+
+/* ---- transitions ---- */
+@import "./transitions/exit-transition.css";
+
+/* ---- options ---- */
+@import "./options/options-panel.css";
+
+/* ---- cards ---- */
+@import "./cards/album.css";
+
+/* ---- base ---- */
+@import "./base/points-chip.css";
+
+/* ---- cards ---- */
+@import "./cards/card-face.css";
+@import "./cards/card-viewer.css";
+@import "./cards/combine-animation.css";
+@import "./cards/member-sheet.css";
+
+/* ---- packs ---- */
+@import "./packs/pack-opening.css";
+
+/* ---- shop ---- */
+@import "./shop/cheer-hud.css";
+@import "./shop/squad-bar.css";
+@import "./shop/shop-screen.css";
+@import "./shop/oshi-picker.css";
+@import "./shop/center-stage.css";
+
+/* ---- daily ---- */
+@import "./daily/daily.css";
+
+/* ---- credits ---- */
+@import "./credits/credits.css";
+
+/* ---- transitions ---- */
+@import "./transitions/screen-transitions.css";
+
+/* ---- treasure ---- */
+@import "./treasure/treasure.css";
+
+/* ---- mods ---- */
+@import "./mods/mods.css";
+
+/* ---- controller ---- */
+@import "./controller/controller.css";
+
+/* ---- leaderboard ---- */
+@import "./leaderboard/leaderboard.css";
+
+/* ---- notices ---- */
+@import "./notices/new-player-notice.css";
+

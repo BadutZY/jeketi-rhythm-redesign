@@ -1,0 +1,25 @@
+/* ==========================================================================
+   ICONS
+   --------------------------------------------------------------------------
+   Gaya ikon SVG global (window.Icon): .ic dan .ic-o.
+   ========================================================================== */
+
+.ic.ic-flip { transform: scaleX(-1); }
+
+.ic {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  fill: currentColor;
+  vertical-align: -0.14em;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ic-o {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}

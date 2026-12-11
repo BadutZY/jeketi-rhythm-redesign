@@ -1,0 +1,27 @@
+/* ==========================================================================
+   PLAY INTRO
+   --------------------------------------------------------------------------
+   HUD disembunyikan sebentar saat animasi pembuka lagu (body.intro-hud).
+   ========================================================================== */
+
+body.intro-hud .card-cheer,
+body.intro-hud #score,
+body.intro-hud #life,
+body.intro-hud #pause-btn {
+  opacity: 0 !important;
+  transition: none !important;
+}
+
+body.intro-hud #score,
+body.intro-hud #life {
+  translate: 0 18px;
+}
+
+body.intro-hud-in .card-cheer,
+body.intro-hud-in #score,
+body.intro-hud-in #life,
+body.intro-hud-in #pause-btn {
+  transition:
+    opacity 700ms ease-out,
+    translate 700ms ease-out !important;
+}

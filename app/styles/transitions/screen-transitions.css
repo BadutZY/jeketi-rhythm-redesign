@@ -1,0 +1,587 @@
+/* ==========================================================================
+   SCREEN TRANSITIONS
+   --------------------------------------------------------------------------
+   Intro layar judul dan transisi antar layar (Title, Pick a Song, My Cards,
+   Shop, Daily, Credits) yang digerakkan features/transitions.
+   ========================================================================== */
+
+/* =====================================================================
+   INTRO + TRANSISI LAYAR  (JEKETI RHYTHM)
+   ---------------------------------------------------------------------
+   1. Intro layar judul (saat website baru dibuka)
+   2. Transisi  Title  ->  Pick a Song   (klik "play")
+   3. Transisi  Pick a Song  ->  Title   (klik "BACK")
+
+   Semua animasi memakai properti individual (translate / scale / rotate /
+   opacity) supaya TIDAK bentrok dengan `transform` bawaan layar
+   (mis. .desk-paper rotate(-1deg) scale(1.5)). Hanya opacity + transform
+   yang dianimasikan -> jalan di GPU, mulus.
+   ===================================================================== */
+/* ---------- variabel waktu ----------
+   --mm-k   : pengali kecepatan (1 = intro pertama, lebih cepat saat kembali dari menu)
+   --mm-off : jeda awal (hanya intro pertama, memberi waktu font/gambar siap) */
+#main-menu-screen {
+  --mm-k: 0.65;
+  --mm-off: 0s;
+}
+
+#main-menu-screen.mm-first {
+  --mm-k: 1;
+  --mm-off: 0.2s;
+}
+
+/* =====================================================================
+   1. INTRO LAYAR JUDUL
+   ===================================================================== */
+/* cahaya latar + vignette */
+#main-menu-screen.mm-in::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 46%, rgba(255, 244, 205, 0.34), rgba(255, 244, 205, 0) 70%),
+    radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, 0.42) 100%);
+  animation:
+    mm-bloom-in calc(var(--mm-k) * 1.4s) ease-out var(--mm-off) both,
+    mm-bloom-breathe 5s ease-in-out calc(var(--mm-off) + var(--mm-k) * 1.4s) infinite;
+}
+
+@keyframes mm-bloom-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes mm-bloom-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}
+
+/* pembuka sinematik (hanya saat website baru dibuka):
+   layar gelap membuka seperti lensa dari tengah, memperlihatkan meja hijau.
+   (@property membuat radius lubang bisa dianimasikan; browser lama hanya fade biasa) */
+@property --mm-iris {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+#main-menu-screen.mm-in.mm-first::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  background: radial-gradient(
+    circle farthest-corner at 50% 50%,
+    rgba(5, 2, 10, 0) var(--mm-iris),
+    #05020a calc(var(--mm-iris) + 4%)
+  );
+  animation: mm-iris 1.3s cubic-bezier(0.6, 0, 0.3, 1) 0.05s both;
+}
+
+@keyframes mm-iris {
+  0% { --mm-iris: 0%; opacity: 1; }
+  85% { --mm-iris: 110%; opacity: 1; }
+  100% { --mm-iris: 110%; opacity: 0; }
+}
+
+/* kilau bintang kecil di sekitar kertas */
+.mm-sparkles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.mm-sparkles i {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--s, 14px);
+  height: var(--s, 14px);
+  background: var(--c, #fff6c4);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  opacity: 0;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.9));
+}
+
+#main-menu-screen.mm-in .mm-sparkles i {
+  animation: mm-twinkle var(--t, 4s) ease-in-out calc(var(--mm-off) + var(--mm-k) * 1.1s + var(--d, 0s)) infinite;
+}
+
+@keyframes mm-twinkle {
+  0% { opacity: 0; scale: 0.2; rotate: 0deg; translate: 0 14px; }
+  40% { opacity: 0.95; scale: 1; rotate: 90deg; translate: 0 -8px; }
+  100% { opacity: 0; scale: 0.3; rotate: 180deg; translate: 0 -38px; }
+}
+
+/* kertas jatuh dari atas, memantul, lalu diam */
+#main-menu-screen.mm-in .desk-paper {
+  animation: mm-paper-in calc(var(--mm-k) * 1.3s) linear var(--mm-off) both;
+}
+
+@keyframes mm-paper-in {
+  0% {
+    translate: 0 -78vh;
+    rotate: -9deg;
+    scale: 0.88;
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.45, 0.05, 0.85, 0.5);
+  }
+  12% { opacity: 1; }
+  56% {
+    translate: 0 18px;
+    rotate: 1.6deg;
+    scale: 1.02;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
+  }
+  78% {
+    translate: 0 -6px;
+    rotate: -0.5deg;
+    scale: 1;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+  100% { translate: 0 0; rotate: 0deg; scale: 1; opacity: 1; }
+}
+
+/* garis buku tulis "ditarik" dari atas ke bawah, garis merah tumbuh */
+#main-menu-screen.mm-in .desk-paper::before {
+  animation: mm-lines-in calc(var(--mm-k) * 0.9s) cubic-bezier(0.22, 1, 0.36, 1) calc(var(--mm-off) + var(--mm-k) * 0.55s) both;
+}
+
+@keyframes mm-lines-in {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+#main-menu-screen.mm-in .desk-paper::after {
+  transform-origin: top center;
+  animation: mm-margin-in calc(var(--mm-k) * 0.8s) cubic-bezier(0.22, 1, 0.36, 1) calc(var(--mm-off) + var(--mm-k) * 0.7s) both;
+}
+
+@keyframes mm-margin-in {
+  from { scale: 1 0; }
+  to { scale: 1 1; }
+}
+
+/* pin pop */
+#main-menu-screen.mm-in .pin {
+  animation: mm-pin-in calc(var(--mm-k) * 0.55s) cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--mm-off) + var(--mm-k) * 0.85s) both;
+}
+
+#main-menu-screen.mm-in .pin-tr {
+  animation-delay: calc(var(--mm-off) + var(--mm-k) * 0.97s);
+}
+
+@keyframes mm-pin-in {
+  from { scale: 0; translate: 0 -22px; opacity: 0; }
+  to { scale: 1; translate: 0 0; opacity: 1; }
+}
+
+/* kilau cahaya menyapu kertas */
+.mm-shine {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.mm-shine::before {
+  content: '';
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -40%;
+  width: 28%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.6), transparent);
+  transform: skewX(-18deg);
+  opacity: 0;
+}
+
+#main-menu-screen.mm-in .mm-shine::before {
+  animation: mm-shine 7s ease-in-out calc(var(--mm-off) + var(--mm-k) * 1.7s) infinite;
+}
+
+@keyframes mm-shine {
+  0% { translate: 0 0; opacity: 0; }
+  3% { opacity: 1; }
+  15% { translate: 520% 0; opacity: 1; }
+  17%, 100% { translate: 520% 0; opacity: 0; }
+}
+
+/* judul: membesar dengan pantulan, lalu melayang + bercahaya */
+#main-menu-screen.mm-in #title-gif {
+  animation:
+    mm-title-in calc(var(--mm-k) * 1.05s) cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--mm-off) + var(--mm-k) * 0.6s) both,
+    title-bounce 3s ease-in-out calc(var(--mm-off) + var(--mm-k) * 1.65s) infinite,
+    mm-title-glow 3.2s ease-in-out calc(var(--mm-off) + var(--mm-k) * 1.65s) infinite;
+}
+
+@keyframes mm-title-in {
+  from { opacity: 0; scale: 0.5; translate: 0 28px; rotate: -5deg; }
+  to { opacity: 1; scale: 1; translate: 0 0; rotate: 0deg; }
+}
+
+@keyframes mm-title-glow {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(255, 190, 220, 0)); }
+  50% { filter: drop-shadow(0 0 14px rgba(255, 190, 220, 0.8)); }
+}
+
+/* tombol play: muncul dari bawah, lalu "bernapas" mengajak ditekan */
+#main-menu-screen.mm-in #play-btn {
+  animation:
+    mm-btn-in calc(var(--mm-k) * 0.85s) cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--mm-off) + var(--mm-k) * 1.2s) both,
+    mm-btn-breathe 2.2s ease-in-out calc(var(--mm-off) + var(--mm-k) * 2.15s) infinite;
+}
+
+@keyframes mm-btn-in {
+  from { opacity: 0; scale: 0.4; translate: 0 38px; }
+  to { opacity: 1; scale: 1; translate: 0 0; }
+}
+
+@keyframes mm-btn-breathe {
+  0%, 100% { scale: 1; }
+  50% { scale: 1.08; }
+}
+
+#main-menu-screen.mm-in #play-btn .btn-gif {
+  animation: mm-btn-glow 2.2s ease-in-out calc(var(--mm-off) + var(--mm-k) * 2.15s) infinite;
+}
+
+@keyframes mm-btn-glow {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(255, 120, 170, 0)); }
+  50% { filter: drop-shadow(0 0 16px rgba(255, 120, 170, 0.85)); }
+}
+
+/* credit muncul paling akhir */
+#main-menu-screen.mm-in .credit {
+  animation: mm-fade-up calc(var(--mm-k) * 0.8s) ease-out calc(var(--mm-off) + var(--mm-k) * 1.75s) both;
+}
+
+@keyframes mm-fade-up {
+  from { opacity: 0; translate: 0 10px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+/* =====================================================================
+   2. TRANSISI  Title -> Pick a Song  (klik play)
+   ---------------------------------------------------------------------
+   a) "ghost" = salinan layar judul di atas layar baru, lalu zoom-out + memudar
+   b) layar menu masuk di bawahnya (header turun, daftar lagu naik)
+   ===================================================================== */
+.tr-ghost {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* --- ghost layar judul: gerakannya dibuat playTitleExit() di transitions.js --- */
+.tr-ghost-main .desk-paper,
+.tr-ghost-main .pin,
+.tr-ghost-main .credit,
+.tr-ghost-main #title-gif,
+.tr-ghost-main #play-btn,
+.tr-ghost-main #play-btn .btn-gif {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* cincin cahaya saat tombol ditekan */
+.tr-ghost-main::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 180px;
+  height: 180px;
+  margin: -90px 0 0 -90px;
+  border-radius: 50%;
+  border: 6px solid #fff;
+  box-shadow: 0 0 30px #ff8ac4, inset 0 0 30px #ff8ac4;
+  pointer-events: none;
+  opacity: 0;
+  animation: tr-ring 0.65s cubic-bezier(0.2, 0.7, 0.3, 1) 0.1s both;
+}
+
+@keyframes tr-ring {
+  0% { opacity: 0.9; scale: 0.2; }
+  100% { opacity: 0; scale: 4; }
+}
+
+.tr-bit {
+  position: absolute;
+  width: 12px;
+  height: 18px;
+  margin: -9px 0 0 -6px;
+  border-radius: 3px;
+  opacity: 0;
+}
+
+.tr-star {
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+
+/* --- layar menu lagu masuk: BERTAHAP (class dipasang transitions.js saat klik play) ---
+   Tahap 1  .mn-in    header (BACK, OPTION, SORT, SHOP, judul, MY CARDS, DAILY, poin, CREDITS)
+                      turun dari atas satu per satu, urutan kiri -> kanan (--hi diisi script).
+   Tahap 2  .mn-hold  daftar lagu DITAHAN (visibility: hidden => tidak ikut di-paint / di-decode)
+                      selama tahap 1, supaya render kartu yang berat tidak mengganggu animasi header.
+   Tahap 3  kartu tengah naik dengan pegas, lalu kartu lain mengipas keluar dari belakangnya.
+            Gerakannya dibuat transitions.js (Web Animations API, translate/scale/rotate/opacity). */
+#menu-screen.mn-in .menu-header > :not(#menu-left-btns),
+#menu-screen.mn-in #menu-left-btns > * {
+  animation: mn-drop 0.78s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--hd, 0.55s) + var(--hi, 0) * 0.055s);
+  will-change: translate, opacity;
+}
+
+#menu-screen.mn-in #pick-song-gif {
+  animation:
+    mn-pick-in 0.95s cubic-bezier(0.34, 1.45, 0.64, 1) calc(var(--hd, 0.55s) + var(--hi, 0) * 0.055s) both,
+    pick-title-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes mn-drop {
+  0% { opacity: 0; translate: 0 -64px; scale: 0.9; }
+  55% { opacity: 1; }
+  100% { opacity: 1; translate: 0 0; scale: 1; }
+}
+
+@keyframes mn-pick-in {
+  0% { opacity: 0; translate: 0 -52px; scale: 0.7; }
+  45% { opacity: 1; }
+  100% { opacity: 1; translate: 0 0; scale: 1; }
+}
+
+/* daftar lagu ditahan sampai tahap 3 */
+#menu-screen.mn-hold #song-grid {
+  visibility: hidden;
+}
+
+/* snap dimatikan selama animasi supaya posisi scroll tidak "tertarik" oleh kartu yang bergerak */
+#menu-screen.mn-in #song-grid {
+  scroll-snap-type: none;
+}
+
+#song-grid .song-card.mn-rise {
+  pointer-events: none; /* mencegah klik tak sengaja saat kartu masih bergerak */
+  will-change: transform, translate, scale, rotate, opacity;
+}
+
+#song-grid .song-card.mn-rise .card-play-btn {
+  pointer-events: none;
+}
+
+/* satu kilau di sampul kartu tengah */
+.mn-glint {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.mn-glint i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 38%;
+  background: linear-gradient(105deg, transparent 10%, rgba(255, 255, 255, 0.55) 50%, transparent 90%);
+  translate: -160% 0;
+}
+
+/* Tahap 4 - panel kartu member di bawah (Squad Bar, dibuat shop.js) muncul PALING AKHIR.
+   .sq-hold  : panel + gambar Nata disembunyikan (visibility, layout tetap sehingga posisi tombol
+               SHOP / MY CARDS di atasnya tidak bergeser) sampai kartu lagu hampir selesai naik.
+   .sq-rise  : (di #squad-bar) panel naik dari bawah. Class ini SENGAJA TIDAK dilepas lagi:
+               kalau dilepas, animasi bawaan `sq-up` (shop/squad-bar.css) aktif kembali dan panel
+               akan hilang lalu naik ulang. Dilepas hanya saat Play ditekan lagi (panel masih tersembunyi).
+   .sq-in    : (di #squad-bar) panel BEST SCORE geser masuk, lalu kartu member masuk
+               SATU PER SATU dari kiri ke kanan (jeda 0.04s, cepat). Dilepas setelah selesai. */
+body.sq-hold #squad-bar,
+body.sq-hold #squad-girl {
+  visibility: hidden;
+}
+
+#squad-bar.show.sq-rise {
+  animation: sqx-bar-in 0.62s cubic-bezier(0.2, 1.1, 0.35, 1) both;
+}
+
+#squad-bar.sq-in .sq-best {
+  animation: sqx-best-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.1s backwards;
+}
+
+#squad-bar.sq-in .sq-cap {
+  animation: sqx-fade 0.45s ease-out 0.25s backwards;
+}
+
+#squad-bar.sq-in .sq-tag {
+  animation: sqx-tag-in 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s backwards;
+}
+
+#squad-bar.sq-in .sq-cell {
+  animation: sqx-cell-in 0.5s cubic-bezier(0.22, 1.25, 0.36, 1) calc(0.16s + var(--ci, 0) * 0.04s) backwards;
+  will-change: translate, opacity;
+}
+
+/* Semua keyframe tanpa "to": berakhir tepat di nilai asli (termasuk translate bawaan .sq-cap / .sq-grid) */
+@keyframes sqx-bar-in {
+  from { transform: translateY(100%); }
+}
+
+@keyframes sqx-best-in {
+  0% { opacity: 0; translate: -36px 0; scale: 0.92; }
+  60% { opacity: 1; }
+}
+
+@keyframes sqx-fade {
+  from { opacity: 0; }
+}
+
+@keyframes sqx-tag-in {
+  0% { opacity: 0; scale: 0.55; }
+  50% { opacity: 1; }
+}
+
+@keyframes sqx-cell-in {
+  0% { opacity: 0; translate: 0 60px; scale: 0.76; rotate: -4deg; }
+  55% { opacity: 1; }
+}
+
+/* =====================================================================
+   3. TRANSISI  Pick a Song -> Title  (klik BACK)
+   ---------------------------------------------------------------------
+   Urutan: kartu member -> kotak panel -> daftar lagu + header.
+   Gerakannya dibuat transitions.js; di sini hanya menyiapkan salinan (ghost).
+   ===================================================================== */
+/* animasi bawaan tidak boleh terulang di salinan (panel melompat / tombol play berkedip) */
+#squad-bar.sq-ghost,
+#squad-girl.sq-ghost,
+.tr-ghost-menu #song-grid *,
+.tr-ghost-menu .menu-header * {
+  animation: none !important;
+}
+
+#squad-bar.sq-ghost {
+  z-index: 92;
+  pointer-events: none;
+}
+
+#squad-girl.sq-ghost {
+  display: block !important;
+}
+
+/* =====================================================================
+   4. TUTUP MY CARDS / CARD SHOP
+   Efek kartu dihentikan sementara supaya GPU hanya mengerjakan gerakan keluar.
+   ===================================================================== */
+.tr-closing {
+  pointer-events: none !important;
+}
+
+.tr-closing *,
+.tr-closing *::before,
+.tr-closing *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
+/* =====================================================================
+   5. DAILY + CREDITS (gerakan dibuat transitions.js)
+   ===================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  /* matikan fade/animasi lama supaya tidak bertabrakan */
+  #daily-screen,
+  #daily-screen.show,
+  #credits-screen,
+  #credits-screen.show {
+    transition: none !important;
+    transform: none !important;
+  }
+  #daily-screen.dy-enter :is(.dy-head, .dy-left, .dy-right, .dy-streak, .dy-day:not(.today), .dy-checkin-btn, .dy-feat, .dy-m:not(.ready), .dy-bar i, .dy-bonus),
+    #credits-screen.show :is(.cr-head, .cr-paper, .cr-gif, .cr-neru, .cr-neru-top, .cr-ent-wrap, .cr-orig-wrap, .cr-nata, .cr-nata-wrap) {
+      animation: none !important;
+    }
+  .dy-bar i {
+      transform-origin: left center;
+    }
+  #daily-screen.show .dy-title,
+    #credits-screen.show .cr-gif {
+      animation: ov-float 3.4s ease-in-out 1.2s infinite !important;
+    }
+}
+
+@keyframes ov-float {
+  50% { transform: translateY(-5px) rotate(-1deg); }
+}
+
+.tr-ov-closing * {
+  pointer-events: none !important;
+}
+
+/* UI: cahaya panggung di tengah + bayangan kertas lebih dalam */
+#daily-screen,
+#credits-screen {
+  box-shadow: inset 0 0 140px rgba(0, 0, 0, 0.45);
+}
+
+#daily-screen .dy-col,
+#credits-screen .cr-paper {
+  box-shadow: 0 2px 0 rgba(255, 255, 255, 0.7) inset, 0 6px 10px rgba(0, 0, 0, 0.22), 0 20px 40px rgba(0, 0, 0, 0.3);
+}
+
+/* =====================================================================
+   Hemat gerak (prefers-reduced-motion): hanya fade singkat
+   ===================================================================== */
+@keyframes mm-rm-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #main-menu-screen.mm-in::before,
+  #main-menu-screen.mm-in .desk-paper::before,
+  #main-menu-screen.mm-in .desk-paper::after,
+  #main-menu-screen.mm-in .pin,
+  #main-menu-screen.mm-in .credit,
+  #main-menu-screen.mm-in #play-btn,
+  #main-menu-screen.mm-in #play-btn .btn-gif,
+  #main-menu-screen.mm-in #title-gif,
+  #main-menu-screen.mm-in .desk-paper {
+    animation: mm-rm-fade 0.4s ease-out both !important;
+  }
+  #main-menu-screen.mm-in.mm-first::after,
+    .mm-sparkles,
+    .mm-shine,
+    .tr-ghost {
+      display: none !important;
+    }
+  #menu-screen.mn-in .menu-header > *,
+    #menu-screen.mn-in #menu-left-btns > *,
+    #menu-screen.mn-in #pick-song-gif {
+      animation: none !important;
+    }
+  #menu-screen.mn-hold #song-grid {
+      visibility: visible !important;
+    }
+  body.sq-hold #squad-bar,
+    body.sq-hold #squad-girl {
+      visibility: visible !important;
+    }
+  #squad-bar.sq-rise,
+    #squad-bar.sq-in .sq-best,
+    #squad-bar.sq-in .sq-cap,
+    #squad-bar.sq-in .sq-tag,
+    #squad-bar.sq-in .sq-cell {
+      animation: none !important;
+    }
+}

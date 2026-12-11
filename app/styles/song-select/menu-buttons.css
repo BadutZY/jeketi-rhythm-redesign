@@ -1,0 +1,90 @@
+/* ==========================================================================
+   MENU BUTTONS
+   --------------------------------------------------------------------------
+   Tombol header Pick a Song: SHOP, MY CARDS, DAILY, CREDITS, OPTION, BACK
+   beserta badge notifikasinya.
+   ========================================================================== */
+
+#shop-btn, #my-cards-btn {
+  background: radial-gradient(ellipse 52% 40% at 50% 70%, rgba(0, 0, 0, .42) 0%, rgba(0, 0, 0, .2) 55%, rgba(0, 0, 0, 0) 100%);
+}
+
+#shop-btn:hover, #my-cards-btn:hover {
+  background: radial-gradient(ellipse 56% 44% at 50% 74%, rgba(0, 0, 0, .5) 0%, rgba(0, 0, 0, .24) 55%, rgba(0, 0, 0, 0) 100%);
+}
+
+#shop-btn:active, #my-cards-btn:active {
+  background: radial-gradient(ellipse 46% 32% at 50% 62%, rgba(0, 0, 0, .35) 0%, rgba(0, 0, 0, .15) 55%, rgba(0, 0, 0, 0) 100%);
+}
+
+#my-cards-btn {
+  position: fixed;
+  bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+  right: max(12px, calc(env(safe-area-inset-right, 0px) + 8px));
+  z-index: 10;
+}
+
+#my-cards-btn .btn-gif { height: clamp(56px, 12vh, 100px); width: auto; }
+
+#my-cards-btn .btn-fallback {
+  font-family: 'Fredoka', var(--font-game), sans-serif;
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1;
+  color: #fff;
+  background: var(--pink);
+  padding: 10px 16px;
+  border-radius: 10px;
+  box-shadow: 0 4px 0 rgba(180, 40, 100, 1);
+}
+
+#my-cards-btn .btn-fallback { font-size: 17.6px; padding: 8px 13px; border-radius: 8px; box-shadow: 0 3px 0 rgba(180, 40, 100, 1); }
+
+#my-cards-btn.has-new::after,
+#my-cards-btn.can-combine::after {
+  content: '';
+  position: absolute;
+  top: 0; right: 0;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: #ff3d71;
+  border: 3px solid #fff;
+  box-shadow: 0 0 10px rgba(255, 61, 113, .8);
+  animation: dot-pop 1.1s ease-in-out infinite;
+}
+
+#my-cards-btn.can-combine::after {
+  pointer-events: none;
+  background: #22c55e;
+  box-shadow: 0 0 10px rgba(34, 197, 94, .85);
+}
+
+@keyframes dot-pop { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.25); } }
+
+@media (prefers-reduced-motion: reduce) {
+  #my-cards-btn.has-new::after, #my-cards-btn.can-combine::after { animation: none !important; }
+}
+
+#shop-btn {
+  position: fixed;
+  bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) + 8px));
+  left: max(12px, calc(env(safe-area-inset-left, 0px) + 8px));
+  z-index: 10;
+}
+
+#shop-btn .btn-gif { height: clamp(56px, 12vh, 100px); width: auto; }
+
+#shop-btn .btn-fallback {
+  font-family: 'Fredoka', var(--font-game), sans-serif; font-weight: 700; font-size: 26.4px; line-height: 1; color: #fff;
+  background: var(--sky); padding: 12px 20px; border-radius: 12px; box-shadow: 0 4px 0 #2a72c0;
+}
+
+#shop-btn.has-new::after, #my-cards-btn.has-new::after { pointer-events: none; }
+
+#shop-btn.has-new::after {
+  content: ''; position: absolute; top: 0; right: 0; width: 18px; height: 18px; border-radius: 50%;
+  background: #ff3d71; border: 3px solid #fff; box-shadow: 0 0 10px rgba(255, 61, 113, .8);
+  animation: dot-pop 1.1s ease-in-out infinite;
+}
+
+body.squad-on #shop-btn, body.squad-on #my-cards-btn { bottom: calc(var(--sq-h, 0px) + 8px); }

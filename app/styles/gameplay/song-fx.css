@@ -1,0 +1,88 @@
+/* ==========================================================================
+   SONG FX
+   --------------------------------------------------------------------------
+   Efek khusus lagu berbasis DOM: kabut dingin (.mg).
+   ========================================================================== */
+
+.mg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  display: none;
+}
+
+.mg .mg-cold {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 4s ease,
+    visibility 0s 4s;
+  background:
+    radial-gradient(
+      ellipse at 50% 42%,
+      rgba(120, 170, 230, 0) 22%,
+      rgba(46, 84, 140, 0.3) 68%,
+      rgba(12, 30, 70, 0.55) 100%
+    ),
+    linear-gradient(180deg, rgba(170, 205, 245, 0.14), rgba(170, 205, 245, 0) 40%);
+}
+
+.mg .mg-cold.c1 {
+  opacity: 0.55;
+  visibility: visible;
+  transition: opacity 3s ease;
+}
+
+.mg .mg-cold.c2 {
+  opacity: 0.9;
+  visibility: visible;
+  transition: opacity 3s ease;
+}
+
+.mg .mg-fog {
+  position: absolute;
+  left: -30%;
+  bottom: -6%;
+  width: 160%;
+  height: 38%;
+  background: radial-gradient(ellipse closest-side at 50% 60%, rgba(150, 190, 235, 0.2), rgba(150, 190, 235, 0));
+  will-change: transform;
+  animation: mgFog 34s ease-in-out infinite alternate;
+}
+
+.mg .mg-fog.b {
+  height: 28%;
+  bottom: 10%;
+  opacity: 0.7;
+  animation-duration: 46s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes mgFog {
+  from {
+    transform: translate3d(-9%, 0, 0);
+  }
+  to {
+    transform: translate3d(9%, 0, 0);
+  }
+}
+
+.mg.mgl .mg-fog {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mg .mg-fog {
+    animation: none;
+  }
+}

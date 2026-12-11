@@ -1,0 +1,121 @@
+/* ==========================================================================
+   MEMBER SHEET
+   --------------------------------------------------------------------------
+   Lembar member: semua tier satu member berdampingan.
+   ========================================================================== */
+
+/* ==========================================================================
+   LEMBAR MEMBER - semua tier (C, B, A, S, SS) satu member tampil berdampingan
+   dengan jumlah kartu per tier. Muncul saat kartu member di album diketuk.
+   ========================================================================== */
+#member-sheet {
+  --cw: min(16vw, calc((100dvh - 250px) * .75), 230px);
+  position: fixed; inset: 0; z-index: 880;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at 50% 42%, rgba(70, 24, 82, .94), rgba(6, 2, 12, .97));
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  visibility: hidden; opacity: 0; pointer-events: none;
+  transition: opacity .3s var(--pl-in), visibility 0s linear .3s;
+}
+
+#member-sheet.show { visibility: visible; opacity: 1; pointer-events: auto; transition: opacity .35s var(--pl-out), visibility 0s; }
+
+.ms-stage {
+  display: flex; flex-direction: column; align-items: center;
+  gap: clamp(12px, 2.6vh, 26px);
+  max-width: 98vw;
+  transform: translateY(26px) scale(.96); opacity: 0;
+  transition: transform .3s var(--pl-in), opacity .25s ease-in;
+}
+
+#member-sheet.show .ms-stage { transform: none; opacity: 1; transition: transform .6s var(--pl-spring), opacity .35s ease-out; }
+
+.ms-head {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px;
+  color: #fff; font: 700 clamp(14px, 2.6vh, 20px)/1 'Fredoka', var(--font-game), sans-serif;
+}
+
+.ms-head b { font-size: clamp(24px, 5.4vh, 44px); font-weight: 800; letter-spacing: .02em; text-shadow: 0 3px 0 rgba(0, 0, 0, .45); }
+
+.ms-head span { opacity: .75; }
+
+.ms-head em {
+  font-style: normal; font-weight: 800; padding: 6px 12px; border-radius: 999px;
+  background: rgba(255, 255, 255, .14); font-size: .9em;
+}
+
+.ms-head .ms-oshi { display: inline-flex; align-items: center; gap: 6px; background: #ff2d8a; }
+
+.ms-head .ms-oshi svg { width: 1em; height: 1em; }
+
+.ms-row {
+  display: flex; justify-content: center; align-items: stretch;
+  gap: calc(var(--cw) * .12);
+  padding: calc(var(--cw) * .14) calc(var(--cw) * .1) 0;
+}
+
+.ms-slot {
+  flex: none; width: calc(var(--cw) + var(--cw) * .12);
+  display: flex; flex-direction: column; align-items: center;
+  gap: calc(var(--cw) * .1);
+  padding: calc(var(--cw) * .06) calc(var(--cw) * .06) calc(var(--cw) * .09);
+  border-radius: calc(var(--cw) * .09);
+  background: rgba(255, 255, 255, .07);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, .25);
+  transition: transform .35s var(--pl-spring), background .25s;
+}
+
+.ms-slot:not(.empty):hover { transform: translateY(-6px); background: rgba(255, 255, 255, .11); }
+
+.ms-slot .tcard.none .tc-lock b { display: block; }
+
+.ms-cap { display: flex; flex-direction: column; align-items: center; gap: calc(var(--cw) * .04); color: #fff; text-align: center; line-height: 1.15; }
+
+.ms-cap b { font: 700 clamp(11px, calc(var(--cw) * .115), 17px)/1.1 'Fredoka', var(--font-game), sans-serif; }
+
+.ms-slot.empty .ms-cap b { opacity: .55; }
+
+.ms-n {
+  min-width: 2.6em; padding: .25em .7em; border-radius: 999px;
+  background: linear-gradient(180deg, #ffe27a, #f0a800); color: #4a2e00;
+  font: 800 clamp(12px, calc(var(--cw) * .15), 22px)/1 'Fredoka', var(--font-game), sans-serif;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .4);
+}
+
+.ms-n.zero { background: rgba(255, 255, 255, .12); color: rgba(255, 255, 255, .5); box-shadow: none; }
+
+.ms-cap small { font: 600 clamp(9px, calc(var(--cw) * .085), 13px)/1.2 'Fredoka', var(--font-game), sans-serif; opacity: .7; }
+
+.ms-hint { color: rgba(255, 255, 255, .5); font: 500 clamp(11px, 2vh, 14px)/1 'Fredoka', var(--font-game), sans-serif; }
+
+.ms-close {
+  position: absolute; top: max(12px, env(safe-area-inset-top, 0px)); right: max(14px, env(safe-area-inset-right, 0px));
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, .5); background: rgba(10, 5, 20, .7); color: #fff; cursor: pointer;
+  transition: transform .35s var(--pl-spring);
+}
+
+.ms-close:hover { transform: rotate(90deg) scale(1.1); }
+
+/* kartu masuk berurutan, tiba tertelungkup lalu berbalik */
+#member-sheet.show .ms-row.deal .ms-slot { animation: mc-deal .7s var(--pl-out) backwards; animation-delay: calc(.12s + var(--i) * 70ms); }
+
+#member-sheet.show .ms-row.deal .tcard:not(.locked) .tc-inner { animation: mc-flip .95s cubic-bezier(.25, 1.15, .4, 1) backwards; animation-delay: calc(.4s + var(--i) * 70ms); }
+
+#member-sheet .tc-new, #member-sheet .tc-up, #member-sheet .tc-heart { animation: none; }
+
+@media (max-width: 700px) {
+  #member-sheet { --cw: min(15.5vw, calc((100dvh - 250px) * .75)); }
+  .ms-row { gap: calc(var(--cw) * .06); padding-left: 0; padding-right: 0; }
+  .ms-slot { width: calc(var(--cw) * 1.06); padding-left: calc(var(--cw) * .03); padding-right: calc(var(--cw) * .03); }
+  .ms-cap small { display: none; }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  #member-sheet { --cw: min(15vw, calc((100dvh - 190px) * .75)); }
+  .ms-hint { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #member-sheet .ms-row.deal .ms-slot, #member-sheet .ms-row.deal .tc-inner { animation: none !important; }
+}

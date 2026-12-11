@@ -1,0 +1,221 @@
+/* ==========================================================================
+   CARD VIEWER
+   --------------------------------------------------------------------------
+   Viewer satu kartu (#card-viewer) dan konfirmasi jual kartu.
+   ========================================================================== */
+
+#card-viewer {
+  --cw: min(56vw, calc((100dvh - 200px) * .75), 360px);
+  position: fixed; inset: 0;
+  z-index: 900;
+  display: none;
+  align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at 50% 45%, rgba(70, 22, 80, .94), rgba(5, 2, 10, .98));
+}
+
+#card-viewer.show { display: flex; animation: fade-in .25s ease-out; }
+
+.cv-stage { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.8vh, 16px); }
+
+.cv-title {
+  font-family: var(--font-impact); font-weight: 900;
+  font-size: clamp(24px, 6vh, 46px);
+  letter-spacing: 3px;
+  color: var(--gold);
+  text-shadow: 3px 3px 0 rgba(0, 0, 0, .7), 0 0 14px currentColor;
+  animation: stamp-in .5s cubic-bezier(.3, 1.8, .5, 1) both;
+}
+
+.cv-title:empty { display: none; }
+
+.cv-info { display: flex; align-items: center; gap: 10px; color: #fff; font: 600 clamp(14px, 2.6vh, 20px)/1 'Fredoka', var(--font-game), sans-serif; }
+
+.cv-info span { opacity: .75; }
+
+.cv-info .chip { font-style: normal; font-weight: 700; padding: 6px 12px; border-radius: 999px; background: var(--metal); color: var(--tier-ink); box-shadow: 0 2px 8px rgba(0, 0, 0, .5); }
+
+.cv-hint { color: rgba(255, 255, 255, .5); font: 500 clamp(11px, 2vh, 14px)/1 'Fredoka', var(--font-game), sans-serif; }
+
+.cv-cardwrap .tcard { cursor: grab; touch-action: none; }
+
+.cv-close {
+  position: absolute; top: max(12px, env(safe-area-inset-top, 0px)); right: max(14px, env(safe-area-inset-right, 0px));
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, .5);
+  background: rgba(10, 5, 20, .7); color: #fff; font-size: 18px; cursor: pointer;
+}
+
+.cv-burst { position: fixed; width: 0; height: 0; pointer-events: none; z-index: 5; }
+
+.cv-burst i {
+  position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--c); box-shadow: 0 0 12px var(--c);
+  animation: cv-fly .95s ease-out forwards;
+}
+
+@keyframes cv-fly {
+  0%   { transform: rotate(var(--a)) translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: rotate(var(--a)) translate(var(--d), 0) scale(.2); opacity: 0; }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  #card-viewer { --cw: min(56vw, calc((100dvh - 150px) * .75), 360px); }
+  .cv-hint { display: none; }
+}
+
+/* ---- Sell confirmation popup ---- */
+#sell-confirm {
+  position: fixed; inset: 0; z-index: 1000;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(20, 8, 30, .62);
+  animation: sc-fade .15s ease-out;
+}
+
+#sell-confirm .sc-box {
+  width: min(88vw, 340px);
+  padding: 22px 18px 18px;
+  border-radius: 16px;
+  background: #fff;
+  text-align: center;
+  font-family: 'Fredoka', var(--font-game), sans-serif;
+  box-shadow: 0 6px 0 rgba(180, 40, 100, 1), 0 14px 40px rgba(0, 0, 0, .45);
+  animation: sc-pop .22s cubic-bezier(.2, 1.4, .4, 1);
+}
+
+#sell-confirm .sc-text { font-size: 20px; font-weight: 700; line-height: 1.25; color: #3a1030; }
+
+#sell-confirm .sc-text b { color: var(--pink); }
+
+#sell-confirm .sc-sub { margin-top: 6px; font-size: 14px; font-weight: 600; color: #8a6a80; }
+
+#sell-confirm .sc-row { display: flex; gap: 10px; margin-top: 16px; }
+
+#sell-confirm button {
+  flex: 1; border: 0; cursor: pointer;
+  padding: 12px 0; border-radius: 999px;
+  font: 700 18px 'Fredoka', var(--font-game), sans-serif; color: #fff;
+  letter-spacing: .04em;
+}
+
+#sell-confirm .sc-yes { background: var(--pink); box-shadow: 0 4px 0 rgba(180, 40, 100, 1); }
+
+#sell-confirm .sc-no  { background: #9aa0b4; box-shadow: 0 4px 0 #6b7188; }
+
+#sell-confirm button:active { transform: translateY(3px); box-shadow: none; }
+
+@keyframes sc-fade { from { opacity: 0; } }
+
+@keyframes sc-pop  { from { transform: scale(.7); opacity: 0; } }
+
+.cv-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; max-width: min(92vw, 520px); }
+
+.cv-actions:empty { display: none; }
+
+.cv-bonus { padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.16); color: #ffe27a; font: 800 13px/1 'Fredoka', sans-serif; }
+
+.cv-btn { min-height: 38px; padding: 0 14px; border-radius: 20px; border: 2px solid #fff; cursor: pointer; background: linear-gradient(180deg, #7cc8ff, #3a8fe0); color: #fff; font: 800 14px/1 var(--font-impact); box-shadow: 0 3px 0 #1f5fa6; touch-action: manipulation; }
+
+.cv-btn.gold { background: linear-gradient(180deg, #ffe27a, #f0a800); color: #4a2e00; box-shadow: 0 3px 0 #a86f00; }
+
+.cv-btn.pink { background: linear-gradient(180deg, #ff8fc0, #e0488a); box-shadow: 0 3px 0 #a02763; }
+
+.cv-btn.pink.on { background: linear-gradient(180deg, #fff, #ffd1e6); color: #c71f68; }
+
+.cv-btn.ghost { background: rgba(10,5,20,.6); box-shadow: none; }
+
+.cv-btn:disabled { background: #6b6f78; color: #c9ccd3; box-shadow: none; cursor: default; }
+
+.cv-btn:active:not(:disabled) { transform: translateY(2px); }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .cv-actions { gap: 4px; }
+  .cv-btn { min-height: 32px; padding: 0 10px; font-size: 12px; }
+  #card-viewer { --cw: min(30vw, calc((100dvh - 150px) * .75), 360px); }
+}
+
+/* viewer: UI (judul / info / tombol) turun-naik halus saat combine, tanpa mengubah layout kartu */
+#card-viewer .cv-stage > .cv-info,
+#card-viewer .cv-stage > .cv-actions,
+#card-viewer .cv-stage > .cv-hint { transition: opacity .38s ease-out, translate .55s cubic-bezier(.2, .9, .3, 1.15); }
+
+#card-viewer .cv-stage > .cv-info { transition-delay: .04s; }
+
+#card-viewer .cv-stage > .cv-actions { transition-delay: .12s; }
+
+#card-viewer .cv-stage > .cv-hint { transition-delay: .2s; }
+
+#card-viewer .cv-stage.cmb-fade > .cv-title,
+#card-viewer .cv-stage.cmb-fade > .cv-info,
+#card-viewer .cv-stage.cmb-fade > .cv-actions,
+#card-viewer .cv-stage.cmb-fade > .cv-hint { opacity: 0 !important; translate: 0 6px; transition: opacity .22s ease-out, translate .22s ease-out; transition-delay: 0s; pointer-events: none; }
+
+#card-viewer .cv-stage.cmb-hold > .cv-title,
+#card-viewer .cv-stage.cmb-hold > .cv-info,
+#card-viewer .cv-stage.cmb-hold > .cv-actions,
+#card-viewer .cv-stage.cmb-hold > .cv-hint { opacity: 0 !important; translate: 0 18px; transition: none; pointer-events: none; }
+
+#card-viewer .cv-stage.cmb-pop .cv-ladder i.cur { animation: cmb-ladder .8s cubic-bezier(.2, 1.5, .4, 1) .2s both; }
+
+@keyframes cmb-ladder { 0% { transform: scale(.4); } 55% { transform: scale(1.55); } 100% { transform: scale(1.16); } }
+
+/* ---- card viewer ---- */
+#card-viewer {
+  display: flex !important; visibility: hidden; opacity: 0; pointer-events: none; animation: none !important;
+  -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0);
+  transition: opacity .3s var(--pl-in), backdrop-filter .35s, -webkit-backdrop-filter .35s, visibility 0s linear .4s;
+}
+
+#card-viewer.show { visibility: visible; opacity: 1; pointer-events: auto; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: opacity .35s var(--pl-out), backdrop-filter .45s, -webkit-backdrop-filter .45s, visibility 0s; }
+
+#card-viewer .cv-stage { opacity: 0; transform: translateY(34px) scale(.9); transition: transform .32s var(--pl-in), opacity .25s ease-in; }
+
+#card-viewer.show .cv-stage { opacity: 1; transform: none; transition: transform .65s var(--pl-spring), opacity .35s ease-out; }
+
+#card-viewer .cv-close { transition: transform .35s var(--pl-spring), background .2s, opacity .3s; opacity: 0; }
+
+#card-viewer.show .cv-close { opacity: 1; }
+
+#card-viewer .cv-close:hover { transform: rotate(90deg) scale(1.1); }
+
+.cv-info { flex-wrap: wrap; justify-content: center; padding: 9px 16px; border-radius: 16px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .16); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+
+.cv-info .cv-ladder { display: inline-flex; gap: 4px; opacity: 1; margin-left: 4px; }
+
+.cv-ladder i { min-width: 28px; height: 24px; padding: 0 5px; display: grid; place-items: center; border-radius: 7px; font: 800 11px/1 'Fredoka', sans-serif; font-style: normal; background: rgba(255, 255, 255, .1); color: rgba(255, 255, 255, .4); border: 1px solid rgba(255, 255, 255, .12); transition: transform .3s var(--pl-spring); }
+
+.cv-ladder i.on { background: linear-gradient(180deg, #ffe27a, #f0a800); color: #4a2e00; border-color: rgba(0, 0, 0, .3); }
+
+.cv-ladder i.cur { transform: scale(1.16); box-shadow: 0 0 0 2px #fff, 0 0 12px rgba(255, 214, 90, .8); }
+
+.cv-btn { transition: transform .2s var(--pl-spring), filter .2s; }
+
+.cv-btn:not(:disabled):hover { transform: translateY(-2px); filter: brightness(1.08); }
+
+#card-viewer.show .cv-title:not(:empty) { animation: pl-rise .6s var(--pl-spring) .12s both; }
+
+/* ---- sell confirm ---- */
+#sell-confirm { animation: fade-in .2s ease-out; }
+
+#sell-confirm .sc-box { animation: pl-pop .45s var(--pl-spring) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  #card-viewer, .cv-stage { transition-duration: .01s !important; transition-delay: 0s !important; }
+}
+
+/* ------------------------------ tangga tier di viewer ----------------------- */
+/* Tier bisa diklik untuk melihat / menggabungkan kartu tier lain milik member yang sama. */
+.cv-ladder i { position: relative; cursor: pointer; transition: transform .25s var(--pl-spring), background .25s, color .25s, box-shadow .25s, opacity .25s; }
+
+.cv-ladder i:not(.on) { cursor: not-allowed; opacity: .55; }
+
+.cv-ladder i.on:not(.cur):hover { transform: translateY(-2px) scale(1.06); }
+
+.cv-ladder i.nw::after {
+  content: ''; position: absolute; top: -4px; right: -4px;
+  width: 9px; height: 9px; border-radius: 50%;
+  background: #ff3d71; border: 2px solid #fff;
+}
+
+.cv-ladder i.shake { animation: mc-shake .32s ease-in-out; }
+
+@keyframes mc-shake { 0%, 100% { translate: 0 0; } 25% { translate: -3px 0; } 50% { translate: 3px 0; } 75% { translate: -2px 0; } }

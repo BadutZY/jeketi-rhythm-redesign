@@ -3,7 +3,7 @@
 // =====================================================================
 //  Setiap lagu = satu objek. Field penting:
 //    id      : nama unik (huruf kecil, tanpa spasi). Jangan diubah kalau lagu
-//              sudah dipakai di treasure.js / skor, karena id jadi kuncinya.
+//              sudah dipakai di features/treasure / skor, karena id jadi kuncinya.
 //    ready   : true  = lagu muncul di game dan bisa dimainkan
 //              false = lagu belum siap (file musik/chart belum ada), disembunyikan
 //    title / artist / team ("love" | "dream" | "passion" | null)

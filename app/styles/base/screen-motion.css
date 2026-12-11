@@ -1,0 +1,89 @@
+/* ==========================================================================
+   SCREEN MOTION
+   --------------------------------------------------------------------------
+   Keyframes animasi buka / tutup layar penuh yang dipakai bersama (pl-*).
+   ========================================================================== */
+
+/* =====================================================================
+   POLISH — visual & motion upgrade for modals / screens
+   (Option, Daily, My Card + Card Viewer, Credits, Card Shop, Pack opening)
+   Style, theme and features are unchanged: paper + tape + pins on the green mat.
+   ===================================================================== */
+:root {
+  --pl-out: cubic-bezier(.22, 1, .36, 1);
+  --pl-spring: cubic-bezier(.34, 1.5, .64, 1);
+  --pl-in: cubic-bezier(.55, 0, .8, .3);
+}
+
+/* ---------- keyframes (only "from" = they land on each element's own resting style) ---------- */
+@keyframes pl-rise { from { opacity: 0; transform: translateY(22px) scale(.97); } }
+
+@keyframes pl-drop { from { opacity: 0; transform: translateY(-26px); } }
+
+@keyframes pl-slide-l { from { opacity: 0; transform: translateX(-46px); } }
+
+@keyframes pl-slide-r { from { opacity: 0; transform: translateX(46px); } }
+
+@keyframes pl-pop { from { opacity: 0; transform: scale(.6) rotate(-7deg); } }
+
+@keyframes pl-sheet { from { opacity: 0; transform: translateY(46px) rotate(1.4deg) scale(.97); } }
+
+@keyframes pl-paper { from { opacity: 0; transform: translateY(-50px) rotate(-5deg) scale(.95); } }
+
+@keyframes pl-fill { from { transform: scaleX(0); } }
+
+@keyframes pl-stamp { 0% { opacity: 0; transform: scale(2.6) rotate(-18deg); } 60% { opacity: 1; transform: scale(.88) rotate(4deg); } 100% { transform: scale(1) rotate(0); } }
+
+@keyframes pl-stripes { to { background-position: 22px 0; } }
+
+@keyframes pl-sway { 0%, 100% { rotate: -1.1deg; } 50% { rotate: 1.1deg; } }
+
+@keyframes pl-wiggle { 0%, 88%, 100% { rotate: 0deg; } 91% { rotate: -6deg; } 94% { rotate: 5deg; } 97% { rotate: -3deg; } }
+
+@keyframes pl-today { 0%, 100% { box-shadow: 2px 4px 7px rgba(0, 0, 0, .28), 0 0 0 0 rgba(255, 79, 139, .55); } 50% { box-shadow: 2px 4px 7px rgba(0, 0, 0, .28), 0 0 0 9px rgba(255, 79, 139, 0); } }
+
+@keyframes pl-ready { 0%, 100% { box-shadow: 2px 4px 7px rgba(0, 0, 0, .2), 0 0 0 0 rgba(60, 181, 74, .55); } 50% { box-shadow: 2px 4px 7px rgba(0, 0, 0, .2), 0 0 0 8px rgba(60, 181, 74, 0); } }
+
+@keyframes pl-sweep { from { transform: translateX(-130%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
+
+@keyframes pl-awn { from { transform: scaleY(0); } }
+
+@keyframes pl-card-drop { from { opacity: 0; transform: translateY(-60px) scale(.7) rotate(-8deg); } 70% { transform: translateY(6px) scale(1.04) rotate(1deg); } }
+
+@keyframes pl-label { from { opacity: 0; transform: translateY(-8px) scale(.7); } }
+
+@keyframes pl-lamp { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
+
+/* =====================================================================
+   OPTION — jendela pengaturan bertab
+   Tema sama dengan modal PLAY SONG / HIGH SCORE (panel krem + cincin + kilau),
+   warna dasar biru. Buka/tutup = CSS transition (bisa berbalik mulus):
+   kartu tumbuh dari tombol OPTION (variabel --fx / --fy / --fs diisi game.js).
+   ===================================================================== */
+@property --ac { syntax: '<color>'; inherits: true; initial-value: #4aa8e8; }
+
+.slot[data-tier="c"] { --sl: #c98a4a; }
+
+.slot[data-tier="b"] { --sl: #e8363f; }
+
+.slot[data-tier="a"] { --sl: #a566ff; }
+
+.slot[data-tier="s"] { --sl: #ffc21a; }
+
+.slot[data-tier="ss"] { --sl: #ffe36e; }
+
+.slot.empty { --sl: rgba(0, 0, 0, .16) !important; }
+
+.slot .cap small { display: block; margin-top: 3px; font-size: .74em; font-weight: 600; opacity: .8; letter-spacing: .02em; }
+
+.slot:not(.empty) .cap { font-weight: 800; }
+
+.cl-item { display: inline-flex; align-items: center; gap: 6px; }
+
+.cl-item b { padding: 3px 9px; border-radius: 999px; background: var(--yellow); color: #4a2e00; font-weight: 800; letter-spacing: .06em; }
+
+.cl-ladder { display: inline-flex; align-items: center; gap: 4px; }
+
+.cl-ladder i { min-width: 26px; padding: 3px 6px; text-align: center; border-radius: 7px; font: 800 12px/1 'Fredoka', sans-serif; font-style: normal; background: var(--metal); color: var(--tier-ink); border: 1px solid rgba(0, 0, 0, .35); }
+
+.cl-ladder u { width: 8px; height: 8px; border-top: 3px solid rgba(255, 255, 255, .7); border-right: 3px solid rgba(255, 255, 255, .7); transform: rotate(45deg) scale(.7); text-decoration: none; margin: 0 2px; }

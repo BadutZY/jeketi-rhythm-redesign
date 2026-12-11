@@ -1,0 +1,21 @@
+/* ==========================================================================
+   FONTS
+   --------------------------------------------------------------------------
+   Font lokal (@font-face).
+   ========================================================================== */
+
+@font-face {
+  font-family: 'GameFont1';
+  src: url('/fonts/font1.otf') format('opentype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'GameFont2';
+  src: url('/fonts/font2.otf') format('opentype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}

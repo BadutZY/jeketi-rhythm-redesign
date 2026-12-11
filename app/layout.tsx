@@ -1,21 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import "./styles/style.css";
-import "./styles/cards.css";
-import "./styles/treasure.css";
-import "./styles/packs.css";
-import "./styles/shop.css";
-import "./styles/daily.css";
-import "./styles/credits.css";
-import "./styles/song-modal.css";
-import "./styles/center-stage.css";
-import "./styles/polish.css";
-import "./styles/my-cards.css";
-import "./styles/pause-finish.css";
-import "./styles/gameplay.css";
-import "./styles/song-duration.css";
-import "./styles/intro-transitions.css";
-import "./styles/mods.css";
-import "./styles/controller.css";
+
+import "./styles/index.css";
 
 export const metadata: Metadata = {
   title: "JEKETI RHYTHM",
@@ -34,7 +19,7 @@ export const metadata: Metadata = {
   other: { "mobile-web-app-capable": "yes" },
 };
 
-// app/game/legacy/boot.js switches this to a fixed 1920px viewport on landscape phones.
+// app/game/core/boot.js switches this to a fixed 1920px viewport on landscape phones.
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,

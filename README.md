@@ -46,7 +46,7 @@
 
 JEKETI RHYTHM adalah game ritme empat lajur yang berjalan langsung di browser. Pemain memilih lagu, menekan note tepat waktu, lalu mengumpulkan poin untuk membeli pack dan melengkapi koleksi kartu member.
 
-Proyek ini adalah port dari versi HTML asli ke **Next.js (App Router)**. Gameplay, CSS, dan animasi tetap memakai versi asli sehingga tampilan dan nuansanya identik. Mesin game berupa kumpulan script klasik yang dimuat berurutan oleh komponen klien, sedangkan Next.js bertugas menyajikan halaman, aset, dan satu endpoint waktu server.
+Proyek ini adalah port dari versi HTML asli ke **Next.js (App Router)**. Gameplay, CSS, dan animasi tetap sama dengan versi asli, tetapi kodenya sudah ditata ulang menjadi satu file per fitur. Mesin game berupa kumpulan script klasik yang dimuat berurutan oleh komponen klien, sedangkan Next.js bertugas menyajikan halaman, aset, dan satu endpoint waktu server.
 
 ---
 
@@ -130,7 +130,7 @@ Game otomatis mendeteksi controller (Xbox, PlayStation, atau controller generik 
 
 Tombol lajur bawaan controller: X (atau D-pad kiri), A (atau D-pad bawah), B (atau D-pad kanan), Y (atau D-pad atas). Semua tombol (termasuk bumper, trigger, klik stik, dan arah stik) bisa dipasang ke lajur lewat **Option > CONTROLS**. Pengaturan disimpan di `localStorage` (`jeketi.padkeys`).
 
-Ikon ada di `public/images/controller/{xbox,ps,keyboard}/`. Logika ada di `app/game/legacy/gamepad.js` dan gaya di `app/styles/controller.css`.
+Ikon ada di `public/images/controller/{xbox,ps,keyboard}/`. Logika ada di `app/game/features/controller/` dan gaya di `app/styles/controller/controller.css`.
 
 ---
 
@@ -190,38 +190,88 @@ Kartu Trainee dan Other hanya bisa dilihat: klik untuk memperbesar, klik lagi un
 
 ## Struktur Proyek
 
+Prinsip utamanya: **satu file = satu fitur**. Fitur yang saling berkaitan dikelompokkan dalam satu folder, baik untuk JavaScript maupun CSS.
+
 ```
 jeketi-rhythm-next/
-├── app/                          # Seluruh kode (tidak ada kode di public/)
-│   ├── layout.tsx                # Impor CSS, viewport, metadata, Google Fonts
-│   ├── page.tsx                  # GameShell + ComboMeter + GameLoader
-│   ├── GameShell.tsx             # HTML statis game asli dalam bentuk JSX
-│   ├── GameLoader.tsx            # Memuat script mesin game secara berurutan
-│   ├── ComboMeter.tsx            # Meteran tier combo (hanya membaca angka combo)
-│   ├── api/time/route.ts         # Jam server tepercaya (reset harian 00:00 WIB)
+├── app/                              # Seluruh kode (tidak ada kode di public/)
+│   ├── layout.tsx                    # Viewport, metadata, Google Fonts, impor styles/index.css
+│   ├── page.tsx                      # GameShell + ComboMeter + GameLoader
+│   ├── components/
+│   │   ├── GameShell.tsx             # Menyusun markup statis halaman
+│   │   ├── shell/                    # RotateHint, TitleScreen, SongSelectScreen, CardsScreen, GameStage
+│   │   ├── GameLoader.tsx            # Memuat bundle script game secara berurutan
+│   │   └── ComboMeter.tsx            # Meteran tier combo
+│   ├── api/time/route.ts             # Jam server tepercaya (reset harian 00:00 WIB)
+│   ├── game-scripts/[bundle]/route.ts
+│   │                                 # Menggabungkan file sebuah bundle menjadi satu script
 │   ├── game/
-│   │   ├── scripts.ts            # Daftar dan urutan script mesin game
-│   │   ├── data/                 # songs.js dan members.js (tempat edit lagu dan member)
-│   │   └── legacy/               # Mesin game: game, cards, shop, daily, treasure, packs, dst.
-│   ├── game-scripts/[dir]/[name]/route.ts
-│   │                             # Menyajikan app/game/** sebagai /game-scripts/<dir>/<nama>
-│   └── styles/                   # Seluruh stylesheet game
+│   │   ├── manifest.ts               # Daftar bundle, urutan muat, dan versi cache
+│   │   ├── core/                     # boot, icons, server-clock, sound-effects
+│   │   ├── data/                     # songs.js dan members.js (tempat edit lagu dan member)
+│   │   ├── engine/                   # Mesin game (satu scope global, satu bundle "engine")
+│   │   │   ├── core/                 # environment, helpers
+│   │   │   ├── audio/                # music-player, sfx, ui-sounds
+│   │   │   ├── stage/  hud/          # Elemen panggung dan animasi HUD
+│   │   │   ├── gameplay/             # config, run-state, song-clock, judgement, playback, game-loop, dst.
+│   │   │   ├── renderer/             # Gambar lintasan, note, tema warna, efek hit
+│   │   │   ├── song-fx/              # Efek khusus lagu: petals, moon, sparkler, lightning, cold-mist, meteors
+│   │   │   ├── graphics/             # Kualitas grafis adaptif
+│   │   │   ├── song-select/          # Kartu lagu, carousel, preview, rekor, tombol sort
+│   │   │   ├── play-modal/           # Modal PLAY THIS SONG?
+│   │   │   ├── pause/  game-over/  results/
+│   │   │   ├── options/              # Panel OPTION dan save data
+│   │   │   ├── input/                # Sentuhan dan keyboard saat bermain
+│   │   │   ├── mods/                 # Aturan mod di dalam permainan
+│   │   │   ├── navigation/  transitions/  notices/  charts/  debug/  ui/
+│   │   │   └── app/bootstrap.js      # Menjalankan mesin game
+│   │   └── features/                 # Fitur di luar mesin inti (masing-masing modul tertutup)
+│   │       ├── cards/                # Koleksi, kartu, album, viewer, member sheet, combine
+│   │       ├── packs/                # Isi pack, efek partikel, pembukaan pack, onboarding
+│   │       ├── shop/                 # Shop, pilih oshi, squad bar, center stage, cheer HUD
+│   │       ├── transitions/          # Animasi antar layar
+│   │       ├── controller/           # Dukungan controller
+│   │       └── daily/ credits/ mods/ treasure/ points/ leaderboard/ gifts/ song-duration/
+│   └── styles/
+│       ├── index.css                 # Satu-satunya titik masuk CSS (urutan import = urutan cascade)
+│       ├── base/                     # Font, fondasi, tombol, kartu overlay, ikon, animasi layar
+│       └── title/ song-select/ play-modal/ gameplay/ pause/ results/ game-over/ transitions/
+│           options/ cards/ packs/ shop/ daily/ credits/ treasure/ mods/ controller/
+│           leaderboard/ notices/
 │
-├── public/                       # Hanya aset
-│   ├── images/                   # GIF UI, ilustrasi, cards/, cover/, controller/ (ikon Xbox/PS/Keyboard)
-│   ├── music/                    # <id>.ogg
-│   ├── charts/                   # <id>.js (window.CHART_DATA = [...])
-│   ├── fonts/                    # font1.otf, font2.otf
-│   └── manifest.webmanifest      # Konfigurasi PWA
+├── public/                           # Hanya aset
+│   ├── images/                       # GIF UI, ilustrasi, cards/, cover/, controller/
+│   ├── music/                        # <id>.ogg
+│   ├── charts/                       # <id>.js (window.CHART_DATA = [...])
+│   ├── fonts/                        # font1.otf, font2.otf
+│   └── manifest.webmanifest          # Konfigurasi PWA
 │
 ├── scripts/
-│   ├── check-assets.mjs          # Pemeriksa kelengkapan aset
-│   └── fetch-music.mjs           # Pengunduh musik awal
+│   ├── check-assets.mjs              # Pemeriksa kelengkapan aset
+│   └── fetch-music.mjs               # Pengunduh musik awal
 │
-├── next.config.mjs               # Konfigurasi Next.js
+├── next.config.mjs
 ├── tsconfig.json
 └── package.json
 ```
+
+### Arsitektur Script Game
+
+- **Bundle.** `app/game/manifest.ts` berisi daftar bundle yang dimuat berurutan oleh `GameLoader`. Setiap bundle adalah gabungan beberapa file kecil yang disajikan sebagai satu script lewat `/game-scripts/<bundle>`. Hasilnya kode tetap rapi per fitur, tetapi perilaku saat berjalan sama dengan satu file besar.
+- **Engine.** File di `app/game/engine/` berbagi satu scope global (fungsi dan variabel bisa dipakai lintas file). Urutan file di bundle `engine` adalah urutan eksekusi, jadi file baru ditambahkan di posisi yang sesuai di `manifest.ts`.
+- **Features.** Setiap fitur adalah modul tertutup (IIFE). Bila satu fitur terdiri dari beberapa file, state bersamanya disimpan di objek internal (`window.ShopKit`, `window.CardsKit`, `window.PacksKit`, `window.PadKit`, `window.TransitionKit`). API publiknya tetap sama: `window.Shop`, `window.Cards`, `window.Packs`, `window.JeketiPad`, dan seterusnya.
+
+### Arsitektur CSS
+
+- Satu file CSS per fitur, dikelompokkan per folder area.
+- `app/styles/index.css` hanya berisi `@import`. Urutannya adalah urutan cascade, jadi aturan yang menarget elemen yang sama tetap menimpa dengan urutan yang benar. Tambahkan aturan baru di file fiturnya, bukan di file lain.
+- Tidak ada lagi CSS yang disuntikkan lewat JavaScript; semua gaya ada di `app/styles/`.
+
+### Menambah Fitur Baru
+
+1. Buat file JS di `app/game/features/<fitur>/` (atau `app/game/engine/<area>/` bila bagian dari mesin inti).
+2. Daftarkan file tersebut di bundle yang sesuai pada `app/game/manifest.ts`, lalu naikkan `SCRIPT_VERSION`.
+3. Buat file CSS di `app/styles/<fitur>/` dan tambahkan `@import` di `app/styles/index.css`.
 
 ---
 
@@ -286,7 +336,7 @@ Format satu entri lagu:
 
 ## Leaderboard
 
-Leaderboard dinonaktifkan secara bawaan karena `app/game/legacy/leaderboard.js` masih berisi placeholder Supabase. Untuk mengaktifkannya, isi `SUPABASE_URL` dan `SUPABASE_KEY` di file tersebut dengan project milik sendiri. Pakai key publik (anon) saja, karena file ini berjalan di browser.
+Leaderboard dinonaktifkan secara bawaan karena `app/game/features/leaderboard/leaderboard.js` masih berisi placeholder Supabase. Untuk mengaktifkannya, isi `SUPABASE_URL` dan `SUPABASE_KEY` di file tersebut dengan project milik sendiri. Pakai key publik (anon) saja, karena file ini berjalan di browser.
 
 ---
 
@@ -319,7 +369,7 @@ Pastikan seluruh file di `public/music/` dan `public/charts/` ikut ter-commit, k
 ## Catatan
 
 - `reactStrictMode` sengaja dimatikan di `next.config.mjs` karena mesin game melekat ke DOM satu kali dan akan terpasang ganda pada mode ketat saat pengembangan.
-- Script game disajikan lewat `/game-scripts/<dir>/<nama>`. Nomor versi cache-bust ada di `app/GameLoader.tsx` dan perlu dinaikkan setelah mengubah script game.
+- Script game disajikan per bundle lewat `/game-scripts/<bundle>`. Nomor versi cache-bust (`SCRIPT_VERSION`) ada di `app/game/manifest.ts` dan perlu dinaikkan setelah mengubah script game.
 - Analytics, service worker, auto-updater, dan pengunduh pack dari situs asli sengaja tidak disertakan.
 
 ---

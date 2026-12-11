@@ -1,0 +1,67 @@
+/* ==========================================================================
+   COMBINE ANIMATION
+   --------------------------------------------------------------------------
+   Overlay animasi combine kartu (.cmb).
+   ========================================================================== */
+
+/* combine animation: keep the cards flying in the overlay cheap (low memory on iOS) */
+.cmb .tcard, .cmb .tcard * { animation: none !important; transition: none !important; }
+
+.cmb .tcard .tc-glow, .cmb .tcard .tc-foil, .cmb .tcard .tc-sheen, .cmb .tcard .tc-sweep, .cmb .tcard .sp { display: none !important; }
+
+.cmb .tcard .tc-badge { filter: none !important; }
+
+/* =====================================================================
+   COMBINE ANIMATION v2  (dipakai oleh playCombine di legacy/cards.js)
+   Semua gerak kartu / partikel digerakkan JS (satu rAF) -> CSS hanya layout.
+   ===================================================================== */
+.cmb { position: fixed; inset: 0; z-index: 1100; overflow: hidden; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; --ca: #ffd23f; }
+
+.cmb-bg { position: absolute; inset: 0; z-index: 0; opacity: 0; will-change: opacity; background: radial-gradient(ellipse at 50% 45%, rgba(70, 22, 80, .96), rgba(5, 2, 10, .99)); }
+
+.cmb-tint { position: absolute; inset: 0; opacity: 0; will-change: opacity; background: radial-gradient(circle at var(--cx, 50%) var(--cy, 45%), color-mix(in srgb, var(--ca) 42%, transparent), transparent 58%); }
+
+.cmb-rays {
+  position: absolute; left: 0; top: 0; z-index: 1;
+  width: 70vmax; height: 70vmax;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--ca) 50%, transparent) 0 7deg, transparent 7deg 18deg);
+  -webkit-mask-image: radial-gradient(closest-side, #000 8%, transparent 70%); mask-image: radial-gradient(closest-side, #000 8%, transparent 70%);
+  opacity: 0; pointer-events: none; will-change: transform, opacity;
+}
+
+.cmb-core {
+  position: absolute; left: 0; top: 0; z-index: 1;
+  aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(closest-side, #fff 0%, var(--ca) 40%, transparent 72%);
+  opacity: 0; pointer-events: none; will-change: transform, opacity;
+}
+
+.cmb-row { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+
+.cmb-c { position: absolute; left: 0; top: 0; transform-origin: 50% 50%; will-change: transform, opacity; }
+
+.cmb-c::before {
+  content: ''; position: absolute; inset: 3%; z-index: -1; border-radius: 8%; opacity: .5;
+  box-shadow: 0 0 calc(var(--cw) * .22) calc(var(--cw) * .02) var(--ca);
+}
+
+.cmb-pillar {
+  position: absolute; left: 0; top: 0; bottom: 0; z-index: 3;
+  background: linear-gradient(90deg, transparent, #fff 30%, var(--ca) 50%, #fff 70%, transparent);
+  opacity: 0; pointer-events: none; will-change: transform, opacity;
+}
+
+.cmb-fx { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; pointer-events: none; }
+
+.cmb-flash {
+  position: absolute; inset: 0; z-index: 6; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle at var(--cx, 50%) var(--cy, 45%), #fff, rgba(255, 255, 255, .45) 38%, transparent 72%);
+}
+
+.cmb .tcard.flat { perspective: none; }
+
+.cmb .tcard.flat .tc-tilt, .cmb .tcard.flat .tc-inner { transform: none; transform-style: flat; transition: none; }
+
+.cmb .tcard.flat .tc-face { backface-visibility: visible; -webkit-backface-visibility: visible; }
+
+.cmb .tcard.flat .tc-glow, .cmb .tcard.flat .tc-heart { display: none; }

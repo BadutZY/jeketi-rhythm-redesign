@@ -1,0 +1,332 @@
+/* ==========================================================================
+   PLAY SONG MODAL
+   --------------------------------------------------------------------------
+   Modal PLAY THIS SONG?: cover, piringan hitam, tombol YES / NO / HIGH SCORE / MODS.
+   ========================================================================== */
+
+#confirm-play {
+  position: fixed; inset: 0; z-index: 2600; display: none; align-items: center; justify-content: center;
+  padding: 12px; background: rgba(5, 2, 10, .72); touch-action: manipulation;
+  -webkit-user-select: none; user-select: none;
+}
+
+#confirm-play.show { display: flex; animation: cp-fade .18s ease-out; }
+
+.cp-box {
+  position: relative; box-sizing: border-box; width: min(86vw, 380px); max-height: 94dvh; overflow: hidden;
+  padding: clamp(12px, 3.2dvh, 22px) clamp(14px, 4vw, 24px) clamp(14px, 3.4dvh, 24px);
+  background: var(--paper, #fdf6e3); color: #3a2140; text-align: center; border-radius: 16px;
+  border: 3px solid #fff; box-shadow: 0 14px 44px rgba(0, 0, 0, .65), 0 0 0 4px rgba(255, 107, 166, .55);
+  font-family: 'Fredoka', var(--font-game, sans-serif);
+  animation: cp-pop .34s cubic-bezier(.2, 1.5, .4, 1);
+}
+
+.cp-cover {
+  position: relative; width: clamp(54px, 15dvh, 92px); aspect-ratio: 1; margin: 0 auto clamp(6px, 1.6dvh, 10px);
+  border-radius: 12px; overflow: hidden; background: linear-gradient(160deg, #ff8fc0, #7cc8ff);
+  display: grid; place-items: center; font-size: 2em; color: #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, .35);
+}
+
+.cp-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+
+.cp-title { font: 900 clamp(22px, 6.4dvh, 34px)/1.05 var(--font-impact, 'Fredoka', sans-serif); letter-spacing: .5px; color: #e0488a; text-shadow: 0 2px 0 rgba(0, 0, 0, .12); }
+
+.cp-song { margin-top: clamp(4px, 1.2dvh, 8px); font: 700 clamp(15px, 3.8dvh, 20px)/1.2 'Fredoka', sans-serif; overflow-wrap: anywhere; }
+
+.cp-artist { font: 500 clamp(12px, 2.8dvh, 14px)/1.2 'Fredoka', sans-serif; opacity: .65; min-height: 1em; }
+
+.cp-artist:empty { display: none; }
+
+.cp-btns { display: flex; gap: 12px; justify-content: center; margin-top: clamp(10px, 2.8dvh, 18px); }
+
+.cp-btns button {
+  flex: 1 1 0; max-width: 150px; min-height: clamp(42px, 9dvh, 54px); border-radius: 999px; border: 3px solid #fff; cursor: pointer;
+  font: 900 clamp(20px, 5.2dvh, 26px)/1 var(--font-impact, 'Fredoka', sans-serif); letter-spacing: 1px; color: #fff;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+
+.cp-yes { background: linear-gradient(180deg, #62e096, #2f9e6a); box-shadow: 0 4px 0 #1f7049; text-shadow: 0 2px 0 rgba(0, 0, 0, .25); animation: cp-yes-pulse 1.1s ease-in-out infinite; }
+
+.cp-no { background: linear-gradient(180deg, #ff9db4, #e0486a); box-shadow: 0 4px 0 #a02a48; text-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+
+.cp-btns button:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+
+.cp-btns button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+
+@keyframes cp-pop { from { transform: scale(.7); opacity: 0; } }
+
+@keyframes cp-fade { from { opacity: 0; } }
+
+@keyframes cp-yes-pulse { 50% { transform: scale(1.05); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-box, #confirm-play.show, .cp-yes { animation: none; }
+}
+
+.cp-hs {
+  display: block; width: 100%; margin-top: clamp(10px, 2.4dvh, 16px); min-height: clamp(38px, 8dvh, 48px);
+  border-radius: 999px; border: 3px solid #fff; cursor: pointer; letter-spacing: 1px;
+  font: 900 clamp(15px, 4dvh, 20px)/1 var(--font-impact, 'Fredoka', sans-serif);
+  background: linear-gradient(180deg, #ffe27a, #f0a800); box-shadow: 0 4px 0 #a86f00; color: #4a2e00;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .5); touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+
+.cp-hs:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+
+.cp-hs:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+
+/* ==========================================================================
+   Modal PLAY SONG (#confirm-play) + tampilan HIGH SCORE (#results.hs-view)
+   Urutan import diatur di app/styles/index.css.
+   Animasi masuk/keluar dikerjakan oleh game.js (Web Animations API).
+   ========================================================================== */
+/* ------------------------------ PLAY SONG ------------------------------- */
+#confirm-play {
+  background: transparent;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+
+#confirm-play.show { animation: none; }
+
+#confirm-play.out { pointer-events: none; }
+
+.cp-backdrop {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 42%, rgba(70, 24, 84, .55), rgba(5, 2, 10, .84) 72%);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  /* Bar kartu di bawah layar (#squad-bar) + pil tag "TEAM +%" DIKECUALIKAN dari blur & gelap.
+     --cp-mask berisi mask SVG (dibuat game.js / cpSyncSquad) yang bentuknya pas dengan bar. */
+  -webkit-mask-image: var(--cp-mask, none); mask-image: var(--cp-mask, none);
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+}
+
+.cp-box {
+  --cpc: clamp(92px, 36dvh, 200px);
+  position: relative; isolation: isolate; box-sizing: border-box;
+  width: min(94vw, 660px); max-height: none; overflow: visible;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
+  column-gap: clamp(14px, 3.4vw, 34px);
+  padding: clamp(16px, 4dvh, 32px) clamp(18px, 3.4vw, 34px);
+  background: none; border: 0; border-radius: 0; box-shadow: none; animation: none;
+  text-align: left; color: #3a2140;
+  transition: filter .35s ease;
+}
+
+#confirm-play.behind .cp-box { filter: brightness(.55) saturate(.8) blur(1.5px); }
+
+.cp-bg {
+  position: absolute; inset: 0; z-index: -1; overflow: hidden;
+  border-radius: 24px; border: 3px solid #fff;
+  background:
+    radial-gradient(rgba(224, 72, 138, .09) 1.5px, transparent 1.7px) 0 0 / 14px 14px,
+    linear-gradient(135deg, #fff8fc 0%, #fdf6e3 52%, #e9f4ff 100%);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, .6), 0 0 0 4px rgba(255, 107, 166, .6), 0 0 70px rgba(255, 107, 166, .28);
+}
+
+.cp-bg::before {
+  content: ''; position: absolute; left: -15%; top: -30%; width: 70%; aspect-ratio: 1;
+  background: radial-gradient(circle, rgba(255, 107, 166, .3), transparent 65%);
+}
+
+.cp-bg::after {
+  content: ''; position: absolute; top: -20%; bottom: -20%; left: -40%; width: 28%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .75), transparent);
+  transform: skewX(-18deg);
+  animation: cp-sheen 1.1s .5s ease-out both;
+}
+
+@keyframes cp-sheen { to { left: 135%; } }
+
+.cp-stage { position: relative; width: calc(var(--cpc) * 1.5); height: var(--cpc); flex: none; }
+
+.cp-cover {
+  position: absolute; left: 0; top: 0; z-index: 2; margin: 0;
+  width: var(--cpc); height: var(--cpc); aspect-ratio: auto;
+  border-radius: 16px; border: 4px solid #fff; font-size: calc(var(--cpc) * .4);
+  transform: rotate(-3deg);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .45), 0 0 0 2px rgba(224, 72, 138, .35);
+}
+
+.cp-vinyl {
+  position: absolute; z-index: 1; top: 6%; left: calc(var(--cpc) * .52);
+  width: calc(var(--cpc) * .88); height: calc(var(--cpc) * .88); border-radius: 50%;
+  background:
+    radial-gradient(circle, #1c1224 0 4%, #ff8fc0 5% 17%, #1c1224 18% 20%, transparent 21%),
+    repeating-radial-gradient(circle, #141018 0 2px, #251c2e 3px 4px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .45);
+}
+
+.cp-vinyl i {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 18%, rgba(255, 255, 255, .24) 25%, transparent 32% 68%, rgba(255, 255, 255, .17) 76%, transparent 84%);
+  animation: cp-spin 3.4s linear infinite;
+}
+
+@keyframes cp-spin { to { transform: rotate(360deg); } }
+
+.cp-info { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: clamp(3px, .9dvh, 7px); }
+
+.cp-title {
+  display: inline-flex; align-items: center; gap: .45em; margin: 0; padding: .55em .95em;
+  border-radius: 999px; color: #fff; text-shadow: none;
+  font: 800 clamp(11px, 2.9dvh, 15px)/1 'Fredoka', var(--font-game, sans-serif);
+  letter-spacing: .14em; text-transform: uppercase;
+  background: linear-gradient(180deg, #ff8fc0, #e0488a); box-shadow: 0 3px 0 #a82a63;
+}
+
+.cp-song {
+  margin-top: clamp(2px, .8dvh, 6px); color: #3a2140;
+  font: 700 clamp(20px, 6dvh, 32px)/1.1 var(--font-impact, 'Fredoka', sans-serif);
+  overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+.cp-artist { font: 600 clamp(12px, 3dvh, 15px)/1.2 'Fredoka', sans-serif; opacity: .65; min-height: 0; }
+
+.cp-best {
+  display: inline-flex; align-items: center; gap: .5em; padding: .35em .8em; border-radius: 999px;
+  background: rgba(255, 204, 51, .22); border: 2px solid rgba(217, 152, 10, .45); color: #8a5a00;
+  font: 800 clamp(11px, 2.8dvh, 14px)/1 'Fredoka', sans-serif; letter-spacing: .04em;
+}
+
+.cp-best:empty { display: none; }
+
+.cp-best b { color: #fff; background: #e0488a; border-radius: 6px; padding: .18em .5em; font-weight: 900; }
+
+.cp-best b.g-SS { background: #d9980a; }
+
+.cp-best b.g-S { background: var(--red, #e6212a); }
+
+.cp-best b.g-A { background: var(--green, #3cb54a); }
+
+.cp-best b.g-B { background: var(--blue, #5dbcf2); }
+
+.cp-best b.g-C { background: #888; }
+
+.cp-btns { display: flex; gap: 10px; width: 100%; margin-top: clamp(6px, 1.8dvh, 14px); }
+
+.cp-btns button {
+  flex: 1 1 0; max-width: none; min-height: clamp(40px, 10dvh, 56px);
+  display: inline-flex; align-items: center; justify-content: center; gap: .4em;
+  border-radius: 999px; border: 3px solid #fff; cursor: pointer; color: #fff;
+  font: 900 clamp(17px, 4.6dvh, 24px)/1 var(--font-impact, 'Fredoka', sans-serif); letter-spacing: 1px;
+  transition: transform .15s ease, filter .15s ease, box-shadow .15s ease;
+}
+
+.cp-btns .cp-yes { flex-grow: 1.5; animation: cp-yes-glow 1.5s ease-in-out infinite; }
+
+@keyframes cp-yes-glow {
+  0%, 100% { box-shadow: 0 4px 0 #1f7049, 0 0 0 0 rgba(98, 224, 150, .5); }
+  60% { box-shadow: 0 4px 0 #1f7049, 0 0 0 10px rgba(98, 224, 150, 0); }
+}
+
+@media (hover: hover) {
+  .cp-btns button:hover, .cp-links .cp-hs:hover { transform: translateY(-2px); filter: brightness(1.07); }
+}
+
+.cp-btns button:active { transform: translateY(3px); }
+
+.cp-links { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 8px; width: 100%; margin-top: 2px; container-type: inline-size; }
+
+.cp-links .cp-hs {
+  width: 100%; min-width: 0; margin: 0; box-sizing: border-box; min-height: clamp(36px, 8.4dvh, 46px);
+  display: inline-flex; align-items: center; justify-content: center; gap: .35em; padding: 0 6px;
+  white-space: nowrap; overflow: hidden; text-overflow: clip;
+  font: 900 min(clamp(10px, 5.1cqi, 15px), 3.2dvh)/1 var(--font-impact, 'Fredoka', sans-serif); letter-spacing: .2px;
+  transition: transform .15s ease, filter .15s ease, opacity .2s ease;
+}
+
+.cp-links .cp-hs .ic, .cp-links .cp-hs svg { flex: none; width: 1.1em; height: 1.1em; }
+
+.cp-links .cp-hs .cp-hs-t { flex: none; }
+
+.cp-links .cp-hs.cp-lb {
+  background: linear-gradient(180deg, #ffa6cf, #e0488a); box-shadow: 0 4px 0 #a82a63;
+  color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, .25);
+}
+
+.cp-links .cp-hs.none { filter: grayscale(.7) brightness(1.05); opacity: .72; }
+
+.cp-links .cp-hs:active { transform: translateY(3px); }
+
+.cp-x {
+  position: absolute; top: 10px; right: 10px; z-index: 5; display: grid; place-items: center; padding: 0;
+  width: clamp(34px, 8dvh, 42px); height: clamp(34px, 8dvh, 42px); border-radius: 50%;
+  border: 2px solid rgba(58, 33, 64, .18); background: #fff; color: #3a2140; cursor: pointer;
+  font-size: clamp(18px, 4.6dvh, 24px); box-shadow: 0 3px 0 rgba(58, 33, 64, .18);
+  transition: transform .2s ease, background .2s ease, color .2s ease;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .cp-x:hover { background: #e0488a; color: #fff; transform: rotate(90deg); }
+}
+
+.cp-x:active { transform: scale(.9); }
+
+.cp-x:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+
+@media (max-width: 560px) and (orientation: portrait) {
+  .cp-box { --cpc: clamp(110px, 24dvh, 180px); grid-template-columns: 1fr; row-gap: 14px; width: min(92vw, 380px); padding-top: 22px; }
+  .cp-stage { justify-self: center; }
+  .cp-info { align-items: center; text-align: center; }
+}
+
+@media (max-height: 420px) {
+  .cp-box { padding: 12px 20px; }
+  .cp-info { gap: 3px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-vinyl i, .cp-btns .cp-yes, .cp-bg::after { animation: none; }
+}
+
+.cp-bar { display: block; height: 9px; margin: 7px 0 3px; border-radius: 999px; border: 2px solid var(--black); background: #e7e1d4; overflow: hidden; }
+
+.cp-bar u { display: block; height: 100%; text-decoration: none; border-radius: 999px; background: linear-gradient(90deg, #ff9ac2, #ff4f8b); transform-origin: left center; transition: width .8s var(--pl-out); }
+
+.cp-bar { height: 6px; margin: 8px 0 2px; border: 0; background: var(--mc-line); }
+
+.cp-bar u { background: var(--team); transition: width .8s var(--pl-out), background .45s ease; }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .cp-bar { margin: 5px 0 0; }
+}
+
+/* ==========================================================================
+   MODS  -  panel pemilih mod, tombol MODS di modal PLAY, chip HUD & hasil.
+   Urutan import diatur di app/styles/index.css.
+   Animasi masuk/keluar dikerjakan oleh app/game/legacy/mods.js (Web Animations API),
+   sedangkan perubahan status kartu (dipilih / tidak) memakai transition CSS di bawah.
+   ========================================================================== */
+/* ------------------------- tombol MODS di modal PLAY ------------------------- */
+.cp-links .cp-hs.cp-mods {
+  position: relative;
+  background: linear-gradient(180deg, #c7a9ff, #7b4ae0);
+  box-shadow: 0 4px 0 #5632ad;
+  color: #fff;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .25);
+}
+
+.cp-links .cp-hs.cp-mods:active { box-shadow: 0 1px 0 #5632ad; }
+
+.cp-links .cp-hs.cp-mods.on { animation: md-btn-glow 1.9s ease-in-out infinite; }
+
+.cp-links .cp-hs.cp-mods .cp-mods-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: clip; }
+
+/* kalau ada tombol LEADERBOARD juga, MODS turun satu baris penuh */
+.cp-links:has(.cp-lb) .cp-mods { grid-column: 1 / -1; }
+
+@keyframes md-btn-glow {
+  0%, 100% { box-shadow: 0 4px 0 #5632ad, 0 0 0 0 rgba(165, 107, 255, .6); }
+  60% { box-shadow: 0 4px 0 #5632ad, 0 0 0 10px rgba(165, 107, 255, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-links .cp-hs.cp-mods.on { animation: none; }
+}
+
+.cp-lb {
+  margin-top: 8px;
+}

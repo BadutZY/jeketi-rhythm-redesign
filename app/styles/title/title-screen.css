@@ -1,0 +1,173 @@
+/* ==========================================================================
+   TITLE SCREEN
+   --------------------------------------------------------------------------
+   Layar judul: kertas di meja, pin, selotip, logo dan tombol PLAY.
+   ========================================================================== */
+
+#main-menu-screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.desk-paper {
+  background: var(--paper);
+  width: 90vw;
+  max-width: 720px;
+  margin: auto;
+  padding: 40px 20px 70px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  border: 1px solid rgba(0,0,0,0.1);
+  box-shadow: 8px 15px 35px rgba(0,0,0,0.5);
+  transform: rotate(-1deg) scale(1.5);
+}
+
+.desk-paper::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(#e0e0e0 1px, transparent 1px);
+  background-size: 100% 30px;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.desk-paper::after {
+  content: '';
+  position: absolute;
+  top: 0; bottom: 0; left: 40px;
+  width: 2px;
+  background: #ffb3b3;
+  pointer-events: none;
+}
+
+.pin {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #ff6b6b, #cc0000);
+  box-shadow: 2px 4px 6px rgba(0,0,0,0.4), inset -2px -2px 4px rgba(0,0,0,0.5);
+  z-index: 10;
+}
+
+.pin::after {
+  content: '';
+  position: absolute;
+  top: 4px; left: 4px; width: 8px; height: 8px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.6);
+}
+
+.pin-tl { top: -10px; left: 20px; transform: rotate(-15deg); }
+
+.pin-tr { top: -10px; right: 20px; transform: rotate(15deg); }
+
+.tape-top {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2deg);
+  width: 120px;
+  height: 30px;
+  background: var(--tape-color);
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  z-index: 10;
+  border-left: 1px dashed rgba(0,0,0,0.1);
+  border-right: 1px dashed rgba(0,0,0,0.1);
+}
+
+.title-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+#title-gif {
+  width: 95vw !important;
+  max-width: 620px !important;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  position: relative;
+  top: -30px;
+  animation: title-bounce 3s ease-in-out infinite;
+}
+
+@keyframes title-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+#play-btn {
+  margin-top: -40px;
+  position: relative;
+  z-index: 10;
+}
+
+#play-btn .btn-gif {
+  height: 72px !important;
+  width: auto !important;
+  flex-shrink: 0 !important;
+  display: block;
+}
+
+.credit {
+  position: absolute;
+  bottom: 20px;
+  font-family: var(--font-text);
+  font-weight: 900;
+  font-size: 14px;
+  color: var(--black);
+  letter-spacing: 2px;
+  transform: rotate(1deg);
+}
+
+@media (max-width: 768px) {
+  .desk-paper { padding: 30px 16px 60px; max-width: 90vw; transform: rotate(-1deg); }
+  #title-gif { max-width: 85vw !important; }
+  #play-btn { margin-top: -30px; }
+  #play-btn .btn-gif { height: 56px !important; }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .desk-paper {
+    width: 94vw;
+    max-width: 900px;
+    padding: 20px 40px;
+    min-height: auto;
+    transform: rotate(-1deg);
+  }
+  .title-content {
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      gap: 32px;
+    }
+  #title-gif {
+      width: auto !important;
+      max-width: 50vw !important;
+      max-height: 55vh !important;
+      height: auto;
+      top: 0;
+    }
+  #play-btn {
+      margin-top: 0;
+      position: relative;
+      z-index: 10;
+    }
+  #play-btn .btn-gif { height: 52px !important; }
+  .pin-tl, .pin-tr { display: none; }
+  .credit { bottom: 6px; font-size: 10px; }
+}
