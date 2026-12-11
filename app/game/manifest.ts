@@ -97,13 +97,14 @@ export const SCRIPT_BUNDLES: readonly ScriptBundle[] = [
   },
   {
     name: "shop",
-    description: "Card Shop, pilih oshi, bar lineup, center stage dan cheer HUD (global Shop).",
+    description: "Card Shop, pilih oshi, bar lineup, center stage, editor lineup dan cheer HUD (global Shop).",
     files: [
       "features/shop/shop-core",
       "features/shop/shop-screen",
       "features/shop/oshi-picker",
       "features/shop/squad-bar",
       "features/shop/center-stage",
+      "features/shop/lineup-editor",
       "features/shop/cheer-hud",
       "features/shop/shop-api",
     ],
@@ -218,7 +219,7 @@ export const SCRIPT_BUNDLES: readonly ScriptBundle[] = [
 ];
 
 /** Versi cache script; naikkan saat file game berubah agar browser memuat ulang. */
-export const SCRIPT_VERSION = 96;
+export const SCRIPT_VERSION = 97;
 
 export function findBundle(name: string): ScriptBundle | undefined {
   return SCRIPT_BUNDLES.find((bundle) => bundle.name === name);

@@ -44,7 +44,7 @@
   // lencana tombol yang menempel di sudut kiri atas tombol header layar pilih lagu
   // [id atau selector (diawali '.'), indeks tombol, layer]. Layer bawaan 'songs'; 'pack' = tombol Skip buka kartu
   // (Y menempel di sudut tombol Skip, sama seperti tombol-tombol menu utama).
-  var BADGES = [['shop-btn', 2], ['my-cards-btn', 3], ['option-btn', BTN_MENU], ['daily-btn', 4], ['sort-btn', 8], ['back-to-main-btn', 1], ['.pk-skip', 3, 'pack']];
+  var BADGES = [['shop-btn', 2], ['my-cards-btn', 3], ['option-btn', BTN_MENU], ['daily-btn', 4], ['sort-btn', 8], ['lineup-edit-btn', 5], ['back-to-main-btn', 1], ['.pk-skip', 3, 'pack']];
   var badgesEl = document.createElement('div');
   badgesEl.id = 'gp-badges';
   badgesEl.setAttribute('aria-hidden', 'true');
@@ -73,6 +73,34 @@
   kit.optTipEl = null;
   kit.optTipOrig = '';
   kit.optTipSig = '';
+
+  // lencana controller di layar EDIT LINEUP: LT / RT di sudut kiri / kanan atas slot kartu yang sedang difokus
+  var LE_BADGES = [6, 7];
+  var leBadgesEl = document.createElement('div');
+  leBadgesEl.id = 'gp-lebadges';
+  leBadgesEl.setAttribute('aria-hidden', 'true');
+  var leBadgeCells = LE_BADGES.map(function () {
+    var c = document.createElement('div');
+    c.className = 'gp-badge';
+    leBadgesEl.appendChild(c);
+    return c;
+  });
+  document.body.appendChild(leBadgesEl);
+  kit.leBadgeSig = '';
+
+  // lencana controller di konfirmasi YES / NO (PICK CENTER): A di tombol YES, B di tombol NO (pengganti bar petunjuk yang menutupi tombol)
+  var CF_BADGES = [0, 1];
+  var cfBadgesEl = document.createElement('div');
+  cfBadgesEl.id = 'gp-cfbadges';
+  cfBadgesEl.setAttribute('aria-hidden', 'true');
+  var cfBadgeCells = CF_BADGES.map(function () {
+    var c = document.createElement('div');
+    c.className = 'gp-badge';
+    cfBadgesEl.appendChild(c);
+    return c;
+  });
+  document.body.appendChild(cfBadgesEl);
+  kit.cfBadgeSig = '';
 
   var laneHintsEl = document.createElement('div');
   laneHintsEl.id = 'gp-lanes';
@@ -106,6 +134,6 @@
 
   Object.assign(kit, {
     ringEl, hintsEl, pauseHintEl, BADGES, badgesEl, badgeCells, OPT_BADGES, optBadgesEl,
-    optBadgeCells, laneHintsEl, laneHintCells
+    optBadgeCells, LE_BADGES, leBadgesEl, leBadgeCells, CF_BADGES, cfBadgesEl, cfBadgeCells, laneHintsEl, laneHintCells
   });
 })();

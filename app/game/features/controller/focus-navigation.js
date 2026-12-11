@@ -22,7 +22,7 @@
   }
   var OVERLAYS = [
     '#option-overlay.show', '#confirm-play.show', '#mods-panel.show', '#daily-screen.show', '#credits-screen.show',
-    '.sh-screen.show', '#card-viewer.show', '#member-sheet.show', '#sell-confirm', '.sh-modal', '#center-stage.show',
+    '.sh-screen.show', '#card-viewer.show', '#member-sheet.show', '#sell-confirm', '.sh-modal', '#center-stage.show', '#lineup-editor.show',
     '#lb-pop.show', '#lb-name.show', '#pause-overlay.show', '#results.show', '#gifts-overlay'
   ];
   function overlaySig() {
@@ -32,6 +32,8 @@
       if (el && el.offsetWidth > 0) s += i + ',';
     }
     if (shown(document.getElementById('cards-screen'))) s += 'cards,';
+    // PICK CENTER sudah memilih kartu (konfirmasi YES / NO): ganti 'lapisan' supaya cincin fokus pindah ke tombol YES
+    if (document.querySelector('#center-stage.show.confirm')) s += 'csc,';
     return s;
   }
   function modeNow() { try { return mode; } catch (e) { return 'idle'; } }
@@ -118,7 +120,7 @@
     if (el.disabled || el.getAttribute('aria-disabled') === 'true') return null;
     var root = activeRoot();
     if (root && !root.contains(el)) return null;
-    if (el.closest('#gp-ring, #gp-hints, #gp-toast, #gp-lanes, #gp-pausehint, #gp-badges, #gp-optbadges, [inert], [aria-hidden="true"]')) return null;
+    if (el.closest('#gp-ring, #gp-hints, #gp-toast, #gp-lanes, #gp-pausehint, #gp-badges, #gp-optbadges, #gp-lebadges, #gp-cfbadges, [inert], [aria-hidden="true"]')) return null;
     if (el.classList && el.classList.contains('card-play-btn')) return null;
     if (/backdrop/.test(el.className && el.className.baseVal === undefined ? el.className : '')) return null;
     var r = el.getBoundingClientRect();
@@ -204,7 +206,7 @@
     return row || cone;
   }
 
-  var PREFER = ['.cp-yes', '.cs-yes', '.oc-yes', '.opt-tab[aria-selected="true"]', '#btn-resume', '#btn-go-play-again', '#btn-play-again',
+  var PREFER = ['.cp-yes', '.cs-yes', '.le-save', '.oc-yes', '.opt-tab[aria-selected="true"]', '#btn-resume', '#btn-go-play-again', '#btn-play-again',
     '.pk-done', '.sh-pack', '.cards-tab.on', '.ct.on', '#cards-tabs .on', '.sh-back', '#cards-back-btn'];
   function pickDefault(list) {
     if (!list.length) return null;
@@ -344,9 +346,27 @@
     if (d) { ringShow(d.el); navSound(); }
   }
 
-  var BACK_SEL = ['#btn-back', '#btn-go-back', '.cp-x', '.opt-x', '.md-x', '.sh-mx', '.sh-back', '#cards-back-btn', '.oc-no', '.cs-no', '#back-to-main-btn',
+  var BACK_SEL = ['#btn-back', '#btn-go-back', '.cp-x', '.opt-x', '.md-x', '.sh-mx', '.sh-back', '#cards-back-btn', '.oc-no', '.cs-no', '.le-cancel', '#back-to-main-btn',
     '[aria-label="Back"]', '[aria-label="Close"]', '.pk-done'];
+  // Layar yang TIDAK punya handler Escape sendiri (Card Shop + modal-nya). Esc di sana hanya "ditelan" handler global
+  // (lane-input.js: preventDefault tanpa efek), jadi sendKey() melapor 'handled' padahal tidak ada yang tertutup.
+  // Layar seperti ini ditutup lewat tombol miliknya: [selector layar, tombol tutup]. Yang paling atas dicek lebih dulu.
+  var NO_ESC = [['.sh-modal.in', '.sh-mx'], ['.sh-screen.show', '.sh-back']];
+  // bila salah satu ini terbuka, ia punya handler Escape sendiri (atau berada di atas layar di atas)
+  var ESC_ABOVE = '#pack-overlay, #tz, #center-stage.show, #lineup-editor.show, #card-viewer.show, #member-sheet.show, #sell-confirm, #option-overlay.show, #confirm-play.show, #mods-panel.show, #gifts-overlay, #pause-overlay.show, #results.show';
+  function closeNoEsc() {
+    if (document.querySelector(ESC_ABOVE)) return false;
+    for (var i = 0; i < NO_ESC.length; i++) {
+      var hosts = document.querySelectorAll(NO_ESC[i][0]);
+      if (!hosts.length) continue;
+      var host = hosts[hosts.length - 1];
+      var btn = host.matches(NO_ESC[i][1]) ? host : host.querySelector(NO_ESC[i][1]);
+      if (btn && usable(btn)) { btn.click(); return true; }
+    }
+    return false;
+  }
   function goBack() {
+    if (closeNoEsc()) return true;
     if (sendKey('Escape', 'Escape')) return true;
     for (var i = 0; i < BACK_SEL.length; i++) {
       var els = document.querySelectorAll(BACK_SEL[i]);

@@ -11,7 +11,7 @@
     BTN_MENU, lanesOf, modeNow, oshiState, layer, ringShow, ringHide, usable, candidates,
     pickDefault, navSound, ringStillValid, moveFocus, sendKey, activate, goBack, tabStep
   } = kit;
-  Object.assign(kit, { clickId, songStep, songBegin, onPress, oshiPress, navPress });
+  Object.assign(kit, { clickId, songStep, songBegin, onPress, oshiPress, navPress, openLineup, lineupMove });
 
   /* ---------------------------------------------------------------------- *
    * 8. Tombol di layar: aksi per lapisan
@@ -22,6 +22,23 @@
     return false;
   }
   function songStep(d) { try { stepCarousel(d); } catch (e) { /* abaikan */ } }
+  // Menu lagu: buka EDIT LINEUP (tombol di pojok kanan atas bar kartu). Bila tombol tertutup elemen lain, klik langsung.
+  function openLineup() {
+    try { if (kit.menuIntroBusy && kit.menuIntroBusy()) return false; } catch (e) { /* abaikan */ }
+    var b = document.getElementById('lineup-edit-btn');
+    if (b && b.classList.contains('lock')) return false;   // FIXED LINEUP: tidak bisa diubah, tombol RB tidak berfungsi
+    if (clickId('lineup-edit-btn')) return true;
+    if (b && !b.hidden && b.offsetWidth > 0) { b.click(); return true; }
+    return false;
+  }
+  // Layar EDIT LINEUP: LT / RT menggeser kartu yang sedang difokus ke slot sebelumnya / berikutnya
+  function lineupMove(delta) {
+    var P = window.LineupPick;
+    if (!P || !P.open() || !kit.focusEl) return false;
+    var slotEl = P.move(kit.focusEl, delta);
+    if (slotEl && kit.focusEl.closest && kit.focusEl.closest('.le-slot')) { kit.lastMove = null; ringShow(slotEl); }
+    return true;
+  }
   function songBegin() {
     try {
       if (selectedCardEl && selectedCardEl._song) {
@@ -71,7 +88,7 @@
         case 2: clickId('shop-btn'); return;
         case 3: clickId('my-cards-btn'); return;
         case 4: clickId('daily-btn'); return;
-        case 5: clickId('sort-btn'); return;
+        case 5: openLineup(); return;
         case 8: clickId('sort-btn'); return;
         case BTN_MENU: clickId('option-btn'); return;
         case 6: songStep(-5); return;
@@ -88,9 +105,13 @@
     if (L === 'ui') {
       if (btn === 0) activate();
       else if (btn === 1) goBack();
-      else if (btn === BTN_MENU) { if (modeNow() === 'paused') goBack(); }
+      else if (btn === BTN_MENU) {
+        if (window.LineupPick && window.LineupPick.open()) window.LineupPick.save();   // EDIT LINEUP: Start = simpan & tutup
+        else if (modeNow() === 'paused') goBack();
+      }
       else if (btn === 4) tabStep(-1);
       else if (btn === 5) tabStep(1);
+      else if (btn === 6 || btn === 7) lineupMove(btn === 6 ? -1 : 1);
       else if (btn === 3) { /* Y: cadangan */ }
     }
   }
@@ -152,6 +173,11 @@
         return;
       }
       moveFocus(dir, function (c) { return !c.el.closest('#song-grid'); });
+      return;
+    }
+    // konfirmasi PICK CENTER: fokus hanya boleh berpindah antara tombol YES dan NO
+    if (L === 'ui' && document.querySelector('#center-stage.show.confirm')) {
+      moveFocus(dir, function (c) { return !!c.el.closest('.cs-foot-confirm'); });
       return;
     }
     moveFocus(dir);

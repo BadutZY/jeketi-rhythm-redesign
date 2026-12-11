@@ -143,6 +143,14 @@ function cpSyncSquad() {
   confirmEl.style.setProperty('--cp-mask', mask);
 }
 window.addEventListener('resize', () => { if (cpState === 'open') cpSyncSquad(); });
+/* Tombol EDIT LINEUP menonjol di atas bar kartu, jadi separuhnya tertutup backdrop gelap modal
+   (dan memang tidak bisa dipakai selama modal terbuka). Selama modal tampil tombolnya dihilangkan
+   dengan animasi halus (kelas .cp-away di #squad-bar, transisinya di lineup-editor.css),
+   lalu dimunculkan lagi SETELAH modal benar-benar selesai tertutup (cpFinishClose). */
+function cpSquadAway(on) {
+  const bar = document.getElementById('squad-bar');
+  if (bar) bar.classList.toggle('cp-away', !!on);
+}
 (function cpWatchSquad() {
   const bar = document.getElementById('squad-bar');
   if (!bar || !('ResizeObserver' in window)) return;
@@ -254,6 +262,7 @@ function askPlay(song) {
   { const sc0 = cpSourceCard(song), si = sc0 && sc0.querySelector('.song-cover img'); if (si && si.complete && si.naturalWidth) cpImg.style.display = 'block'; }
   confirmEl.classList.remove('out', 'behind');
   confirmEl.classList.add('show');
+  cpSquadAway(true);
   if (window.Mods) Mods.syncButton();
   cpSyncSquad();
   cpState = 'open';
@@ -270,6 +279,7 @@ function cpFinishClose() {
   confirmEl.classList.remove('show', 'out', 'behind');
   confirmEl.inert = false;
   cpState = 'closed';
+  cpSquadAway(false);
   /* Setelah YES, cover kartu lagu di menu tidak boleh "pop" tiba-tiba: dimunculkan halus
      (di belakang layar lineup / permainan), lalu label menyusul. */
   if (cpLblHow === 'yes' && cvBack && !mdlReduced()) {

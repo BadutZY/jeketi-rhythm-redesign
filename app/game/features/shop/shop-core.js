@@ -11,7 +11,7 @@
   Object.assign(kit, {
     songTeam, songOnly, slotCount, load, save, mkCard, songGuests, setOshi, cooldownLeft, packStatus,
     pityA, noteResult, openPack, songSet, calc, rerollSquad, autoLineup, beginRun, changed,
-    refreshBadges
+    refreshBadges, lineupRule, lineupPool, customLineup, setCustomLineup, bestLineup
   });
 
   const KEY = 'jeketi.shop';
@@ -75,6 +75,8 @@
       cd: o.cd && typeof o.cd === 'object' ? o.cd : {},
       pity: Math.max(0, parseInt(o.pity, 10) || 0),
       oshi: typeof o.oshi === 'string' ? o.oshi : null,
+      // lineup pilihan pemain per lagu: { <songKey>: [id member, ...] }
+      lineups: o.lineups && typeof o.lineups === 'object' && !Array.isArray(o.lineups) ? o.lineups : {},
     };
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(kit.S)); } catch (e) {  } }
@@ -216,13 +218,70 @@
   const rollKey = (id) => { let k = rollKeys.get(id); if (k === undefined) { k = Math.random(); rollKeys.set(id, k); } return k; };
   function rerollSquad() { rollKeys = new Map(); }
   function autoLineup(song) {
+    const guests = songGuests(song);
+    const custom = customLineup(song);
+    if (custom) return guests.concat(custom);
+    return guests.concat(bestLineup(song));
+  }
+  // kartu terbaik otomatis (tanpa guest) - dipakai saat pemain belum menyusun lineup sendiri
+  function bestLineup(song) {
     const oshi = getOshi(), team = songTeam(song), only = songOnly(song);
     const guests = songGuests(song);
-    const owned = Array.from(new Set(C().ownedIds()))
+    return Array.from(new Set(C().ownedIds()))
       .filter(id => C().memberOf(id) && C().best(id) >= 0 && (!team || member(id).team.toLowerCase() === team) && (!only || only.has(id)))
       .sort((a, b) => (C().best(b) - C().best(a)) || ((b === oshi) - (a === oshi)) || (rollKey(a) - rollKey(b)))
-      .slice(0, slotCount(song) - guests.length);
-    return guests.concat(owned);
+      .slice(0, Math.max(0, slotCount(song) - guests.length));
+  }
+
+  /* ==========================================================================
+     ATURAN EDIT LINEUP (pilih kartu sendiri)
+     - Lagu berisi Trainee                 -> TIDAK bisa diubah (semua trainee ikut)
+     - Lagu dengan daftar member (only)    -> TIDAK bisa diubah (member sudah ditentukan)
+     - Lagu tim (team: love/dream/passion) -> pilih maks 12 kartu, HANYA dari tim itu
+     - Lagu dengan slots: N                -> pilih maks N kartu dari semua tim
+     - Lagu lain (semua member)            -> pilih maks 12 kartu dari semua tim
+     - Lagu dengan guest                   -> kartu guest tetap (terkunci), sisanya bebas
+     Trainee & guest tidak pernah bisa dipilih manual. Grade kartu tidak berpengaruh:
+     yang penting pemain sudah memiliki kartunya (kartu dipakai pada tier tertinggi).
+     ========================================================================== */
+  function lineupRule(song) {
+    if (!song) return { editable: false, reason: 'none', guests: [], max: 0 };
+    const guests = songGuests(song);
+    const team = songTeam(song);
+    if (guests.some(g => GUESTS[g] && GUESTS[g].trainee)) return { editable: false, reason: 'trainee', guests, team, max: 0 };
+    if (songOnly(song)) return { editable: false, reason: 'fixed', guests, team, max: 0 };
+    const slots = slotCount(song);
+    const max = Math.max(0, Math.min(MAX_LINEUP, slots - guests.length));
+    if (max < 1) return { editable: false, reason: 'fixed', guests, team, max: 0 };
+    const fixedSlots = Math.floor(Number(song.slots)) > 0;
+    return { editable: true, reason: '', guests, team, slots, max, fixedSlots };
+  }
+  // semua kartu member tim yang dimiliki & boleh dipakai di lagu ini (tanpa trainee / guest)
+  function lineupPool(song) {
+    const team = songTeam(song);
+    return Array.from(new Set(C().ownedIds()))
+      .filter(id => !GUESTS[id] && C().memberOf(id) && C().best(id) >= 0 && (!team || C().memberOf(id).team.toLowerCase() === team));
+  }
+  // lineup pilihan pemain yang masih sah (kartu masih dimiliki, sesuai aturan), atau null
+  function customLineup(song) {
+    const r = lineupRule(song);
+    if (!r.editable) return null;
+    const raw = kit.S.lineups && kit.S.lineups[songKey(song)];
+    if (!Array.isArray(raw) || !raw.length) return null;
+    const pool = new Set(lineupPool(song));
+    const out = [];
+    raw.forEach(id => { if (pool.has(id) && out.indexOf(id) < 0 && out.length < r.max) out.push(id); });
+    return out.length ? out : null;
+  }
+  // simpan lineup pilihan pemain; ids kosong / null = kembali ke otomatis (kartu terbaik)
+  function setCustomLineup(song, ids) {
+    const k = songKey(song);
+    if (!k || !lineupRule(song).editable) return;
+    if (!kit.S.lineups) kit.S.lineups = {};
+    if (Array.isArray(ids) && ids.length) kit.S.lineups[k] = ids.slice(0, MAX_LINEUP);
+    else delete kit.S.lineups[k];
+    save();
+    changed();
   }
 
   kit.centerPick = null;
@@ -258,7 +317,7 @@
   setInterval(() => { const g = $('game'); if ((g && g.style.display !== 'none') || document.hidden) return; refreshBadges(); }, 5000);
 
   Object.assign(kit, {
-    TIER_BONUS, CENTER_BONUS, OSHI_MULT, SONG_MATCH, TEAM_BONUS, PITY_A, SHOP_ORDER, SALE, basePrice,
+    TIER_BONUS, CENTER_BONUS, OSHI_MULT, SONG_MATCH, TEAM_BONUS, PITY_A, SHOP_ORDER, SALE, basePrice, MAX_LINEUP,
     priceOf, onSale, $, esc, h, snd, fmt, C, GUESTS, guestCenter, guestLabel, member, bestT, getOshi,
     tierBonus, songKey, getRun, listeners, root
   });

@@ -9,7 +9,7 @@
   const kit = window.ShopKit || (window.ShopKit = {});
   const {
     songTeam, songOnly, slotCount, $, esc, h, fmt, C, GUESTS, bestT, mkCard, songGuests, getOshi,
-    songSet, calc, rerollSquad, autoLineup
+    songSet, calc, rerollSquad, autoLineup, customLineup
   } = kit;
   Object.assign(kit, { warmSquad, renderSquad, renderBest, setSong });
 
@@ -180,7 +180,8 @@
     const duet = !!(kit.curSong && kit.curSong.duet) && gn.length > 0;
     const gtxt = gn.length > 3 ? gn.length + ' GUESTS' : gn.join(' & ');
     const allGuests = !!on && gn.length > 0 && gn.length === on.size;
-    const capHTML = 'HIGHEST CARDS EQUIPPED' + (duet ? ' <em>· DUET WITH ' + esc(gtxt) + '</em>' : allGuests ? ' <em>· ' + esc(songGuests(kit.curSong).every(g => GUESTS[g].trainee) ? 'TRAINEE MEMBERS' : gn.length > 3 ? gn.length + ' SPECIAL GUESTS' : 'GUESTS ' + gtxt) + '</em>' : on ? ' <em>· CHOSEN MEMBERS' + (gn.length ? ' WITH ' + esc(gtxt) : '') + '</em>' : tm ? ' <em>· TEAM ' + esc(tmName) + ' ONLY</em>' : ' <em>· ALL MEMBERS' + (gn.length ? ' WITH ' + esc(gtxt) : '') + '</em>');
+    const custom = !!customLineup(kit.curSong);
+    const capHTML = (custom ? 'YOUR LINEUP' : 'HIGHEST CARDS EQUIPPED') + (duet ? ' <em>· DUET WITH ' + esc(gtxt) + '</em>' : allGuests ? ' <em>· ' + esc(songGuests(kit.curSong).every(g => GUESTS[g].trainee) ? 'TRAINEE MEMBERS' : gn.length > 3 ? gn.length + ' SPECIAL GUESTS' : 'GUESTS ' + gtxt) + '</em>' : on ? ' <em>· CHOSEN MEMBERS' + (gn.length ? ' WITH ' + esc(gtxt) : '') + '</em>' : tm ? ' <em>· TEAM ' + esc(tmName) + ' ONLY</em>' : ' <em>· ALL MEMBERS' + (gn.length ? ' WITH ' + esc(gtxt) : '') + '</em>');
     sqBar.classList.toggle('sq-big', slots > 12);
     const tagHTML = ids.length ? 'TEAM <b>+' + bo.total + '%</b> <small>' + ids.length + '/' + slots + '</small>' : (on ? 'NO CARDS OF THE CHOSEN MEMBERS YET · OPEN A PACK IN THE SHOP' : tm ? 'NO ' + esc(tmName) + ' CARDS YET · OPEN A PACK IN THE SHOP' : 'NO CARDS YET · OPEN A PACK IN THE SHOP');
     if (capHTML !== sqCapHTML) { sqCapHTML = capHTML; sqCap.innerHTML = capHTML; }
@@ -188,6 +189,7 @@
     sqTag.classList.toggle('none', !ids.length);
     renderBest();
     measureSquad();
+    if (kit.syncEditBtn) kit.syncEditBtn();
     if (enter) sqEnter();
     };
     const canAnim = animate === true && sqOn && sqBar.classList.contains('show') && !sqBar.classList.contains('sq-in') &&
@@ -370,6 +372,7 @@
   function setSong(song) {
     if (kit.cpick) return;
     kit.curSong = song || null;
+    if (kit.syncEditBtn) kit.syncEditBtn();
     if (!sqOn) return;
     clearTimeout(sqTimer);
     sqTimer = setTimeout(() => idle(() => { if (sqOn && !document.body.classList.contains('carousel-scrolling')) renderSquad(true); else if (sqOn) setSong(kit.curSong); }), 220);

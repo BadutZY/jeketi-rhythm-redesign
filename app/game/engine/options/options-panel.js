@@ -93,6 +93,11 @@ optionEl.innerHTML = `
               <div class="osd-note n2"></div>
             </div>
           </div>
+          <div class="opt-set opt-switch" id="opt-showkeys-row" style="--k:4;--ic:#ffb36b">
+            <span class="opt-ico">${OI(OPT_ICONS.kb)}</span>
+            <div class="opt-txt"><span class="opt-label">Show Key In Game</span><span class="opt-desc">ON = keyboard keys / controller buttons stay under the lanes during the song. OFF = shown only during the 3-2-1 countdown.</span></div>
+            <button type="button" class="opt-toggle" id="opt-showkeys" role="switch" aria-label="Show Key In Game"></button>
+          </div>
         </section>
 
         <section class="opt-pane" id="opt-pane-keys" data-pane="keys" role="tabpanel" aria-labelledby="opt-tab-keys" style="--pc:#ff9a3c">
@@ -155,7 +160,7 @@ const optPaneEls = Array.from(optionEl.querySelectorAll('.opt-pane'));
 const optSavedEl = optionEl.querySelector('.opt-saved');
 const optMusic = optionEl.querySelector('#opt-music'), optMusicV = optionEl.querySelector('#opt-music-v');
 const optSfx = optionEl.querySelector('#opt-sfx'), optSfxV = optionEl.querySelector('#opt-sfx-v');
-const optVib = optionEl.querySelector('#opt-vib'), optGfx = optionEl.querySelector('#opt-gfx'), optSkip = optionEl.querySelector('#opt-skip');
+const optVib = optionEl.querySelector('#opt-vib'), optGfx = optionEl.querySelector('#opt-gfx'), optSkip = optionEl.querySelector('#opt-skip'), optShowKeys = optionEl.querySelector('#opt-showkeys');
 const optRanges = [optionEl.querySelector('#opt-music'), optionEl.querySelector('#opt-sfx'), optionEl.querySelector('#opt-speed'), optionEl.querySelector('#opt-extra')];
 function paintRange(el) { const lo = Number(el.min) || 0, hi = Number(el.max) || 100; el.style.setProperty('--fill', (hi > lo ? (Number(el.value) - lo) / (hi - lo) * 100 : 0).toFixed(1) + '%'); }
 const optSpeed = optionEl.querySelector('#opt-speed'), optSpeedV = optionEl.querySelector('#opt-speed-v');
@@ -238,7 +243,7 @@ function syncOptions() {
   optSfx.value = Math.round(OPT.sfx * 100); optSfxV.textContent = Math.round(OPT.sfx * 100) + '%';
   optSpeed.value = OPT.speed; optSpeedV.textContent = OPT.speed.toFixed(1);
   syncExtra();
-  for (const [b, on] of [[optVib, OPT.vib], [optGfx, OPT.gfx], [optSkip, OPT.skipPack]]) { b.setAttribute('aria-checked', on ? 'true' : 'false'); b.textContent = on ? 'ON' : 'OFF'; }
+  for (const [b, on] of [[optVib, OPT.vib], [optGfx, OPT.gfx], [optSkip, OPT.skipPack], [optShowKeys, OPT.showKeys]]) { b.setAttribute('aria-checked', on ? 'true' : 'false'); b.textContent = on ? 'ON' : 'OFF'; }
   optRanges.forEach(paintRange);
 }
 
@@ -378,3 +383,4 @@ optSfx.addEventListener('change', () => { try { ensureAudio(); UI_SND.chip(1); }
 optVib.addEventListener('click', () => { OPT.vib = !OPT.vib; saveOpt(); syncOptions(); if (OPT.vib) buzz(30); });
 optGfx.addEventListener('click', () => { OPT.gfx = !OPT.gfx; saveOpt(); syncOptions(); applyGfx(); });
 optSkip.addEventListener('click', () => { OPT.skipPack = !OPT.skipPack; saveOpt(); syncOptions(); });
+optShowKeys.addEventListener('click', () => { OPT.showKeys = !OPT.showKeys; saveOpt(); syncOptions(); });

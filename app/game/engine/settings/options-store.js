@@ -13,7 +13,7 @@ function buzz(ms) {
   navigator.vibrate(ms);
 }
 const OPT_KEY = 'jeketi.options';
-const OPT = { music: 1, sfx: 1, vib: true, gfx: GFX_DEFAULT, speed: SPEED_DEFAULT, extra: 0, skipPack: false, keys: DEFAULT_KEYS.slice() };
+const OPT = { music: 1, sfx: 1, vib: true, gfx: GFX_DEFAULT, speed: SPEED_DEFAULT, extra: 0, skipPack: false, showKeys: false, keys: DEFAULT_KEYS.slice() };
 const EXTRA_MAX = 10, EXTRA_STEP = 0.5;
 function effSpeed() { return OPT.speed + (OPT.speed >= SPEED_MAX ? OPT.extra : 0); }
 try {
@@ -22,6 +22,7 @@ try {
   if (typeof o.sfx === 'number') OPT.sfx = Math.max(0, Math.min(1, o.sfx));
   if (typeof o.vib === 'boolean') OPT.vib = o.vib;
   if (typeof o.skipPack === 'boolean') OPT.skipPack = o.skipPack;
+  if (typeof o.showKeys === 'boolean') OPT.showKeys = o.showKeys;
   if (Array.isArray(o.keys) && o.keys.length === 4 && o.keys.every((k) => typeof k === 'string' && k && RESERVED_KEYS.indexOf(k) < 0) && new Set(o.keys).size === 4) OPT.keys = o.keys.slice();
   if (o.gfxReset === GFX_RESET_VER && typeof o.gfx === 'boolean') OPT.gfx = o.gfx;
   if (typeof o.extra === 'number' && isFinite(o.extra)) OPT.extra = Math.max(0, Math.min(EXTRA_MAX, Math.round(o.extra / EXTRA_STEP) * EXTRA_STEP));

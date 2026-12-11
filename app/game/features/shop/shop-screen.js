@@ -65,6 +65,14 @@
   shop.body.innerHTML = '<div class="sh-row"></div><div class="sh-foot"><button class="sh-odds" type="button">ODDS &amp; RULES</button></div>';
   const row = shop.body.querySelector('.sh-row');
   let tick = 0;
+  // Esc = tombol BACK / tutup modal. Tanpa ini Esc di Card Shop hanya ditelan handler global (lane-input.js) tanpa efek.
+  document.addEventListener('keydown', (e) => {
+    if (e.code !== 'Escape' || e.repeat || kit.openName !== 'shop') return;
+    if (document.querySelector('#pack-overlay, #tz, #card-viewer.show, #member-sheet.show, #sell-confirm, #gifts-overlay, #center-stage.show, #lineup-editor.show, #option-overlay.show')) return;
+    const ms = document.querySelectorAll('.sh-modal.in'), top = ms[ms.length - 1];
+    const b = top ? top.querySelector('.sh-mx') : shop.el.querySelector('.sh-back');
+    if (b) { e.preventDefault(); b.click(); }
+  });
 
   function packArt(kind) {
     const P = Packs.PACKS[kind];

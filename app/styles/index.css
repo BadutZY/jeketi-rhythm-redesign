@@ -72,6 +72,7 @@
 @import "./shop/shop-screen.css";
 @import "./shop/oshi-picker.css";
 @import "./shop/center-stage.css";
+@import "./shop/lineup-editor.css";
 
 /* ---- daily ---- */
 @import "./daily/daily.css";
@@ -96,4 +97,3 @@
 
 /* ---- notices ---- */
 @import "./notices/new-player-notice.css";
-

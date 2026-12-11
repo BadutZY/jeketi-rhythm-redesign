@@ -618,7 +618,7 @@
   #option-overlay.show * { animation: none !important; }
 }
 
-/* ---- ikon tombol di bawah lajur ----
+/* ---- ikon tombol di bawah lajur ---- */
 #gp-lanes { position: fixed; inset: 0; z-index: 40; pointer-events: none; opacity: 0; transition: opacity .35s; --gs: 56px; }
 #gp-lanes.on { opacity: .95; }
 #gp-lanes.on.dim { opacity: .5; }
@@ -626,7 +626,7 @@
   position: absolute; left: 0; top: 0; width: var(--gs); height: var(--gs); display: flex; align-items: center; justify-content: center;
   font-size: calc(var(--gs) * .5); will-change: transform;
 }
-#gp-lanes .gp-lane .gp-g { height: 100%; width: auto; max-width: 100%; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .45)); transition: transform .08s, filter .08s; }
+#gp-lanes .gp-lane .gp-g { height: 100%; width: auto; max-width: 100%; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .45)); transition: transform .08s, filter .08s; }
 #gp-lanes .gp-lane.down .gp-g { transform: translateY(4px) scale(.9); filter: drop-shadow(0 0 10px var(--lc)) brightness(1.25); }
 
 /* ---- Option > CONTROLS ---- */

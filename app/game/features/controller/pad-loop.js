@@ -20,6 +20,7 @@
   var padLaneDown = [0, 0, 0, 0];
   var held = {};                       // arah -> { t0, tl }
   var DIRS = [['up', 12, 102], ['down', 13, 103], ['left', 14, 100], ['right', 15, 101]];
+  var TRIG = [[6, -1], [7, 1]];        // LT / RT di layar EDIT LINEUP: geser kartu ke slot sebelumnya / berikutnya
   kit.padRebind = -1;
   kit.layerSig = '';
 
@@ -54,6 +55,17 @@
       var delay = hn.rep ? (L === 'oshi' ? (oshiState() === 'confirm' ? 260 : 135) : L === 'songs' && !kit.songRing ? 120 : 105) : (L === 'oshi' ? 340 : 380);
       if (now - hn.tl >= delay) { hn.tl = now; hn.rep = true; navPress(newest, L, true); }
     }
+    // EDIT LINEUP: tahan LT / RT = kartu terus bergeser ke slot berikutnya
+    if (L === 'ui' && window.LineupPick && window.LineupPick.open()) {
+      for (var ti = 0; ti < TRIG.length; ti++) {
+        var tk = 'trig' + TRIG[ti][0];
+        if (st.cur[TRIG[ti][0]]) {
+          var th = held[tk];
+          if (!th) held[tk] = { t0: now, tl: now };
+          else if (now - th.tl >= (th.rep ? 170 : 420)) { th.tl = now; th.rep = true; kit.lineupMove(TRIG[ti][1]); }
+        } else delete held[tk];
+      }
+    } else { delete held.trig6; delete held.trig7; }
     // stik kanan: gulir wadah yang bisa digulir
     var ry = st.ry || 0;
     if (Math.abs(ry) > 0.35 && (L === 'ui')) {
@@ -129,12 +141,16 @@
     kit.updatePauseHint(L);
     kit.updateBadges(L);
     kit.updateOptBadges(L);
+    kit.updateLineupBadges(L);
+    kit.updateConfirmBadges(L);
     kit.refreshOptStatus(now);
   }
   var autoT = 0, autoTries = 0, lastStruct = '';
   function autoFocus() {
     if (kit.padRebind >= 0) return;
     var list = candidates();
+    // konfirmasi PICK CENTER: cincin hanya boleh ke tombol YES / NO (tunggu sampai tombolnya muncul, jangan ke elemen di belakangnya)
+    if (document.querySelector('#center-stage.show.confirm')) list = list.filter(function (c) { return !!c.el.closest('.cs-foot-confirm'); });
     var d = pickDefault(list);
     if (d) ringShow(d.el);
   }

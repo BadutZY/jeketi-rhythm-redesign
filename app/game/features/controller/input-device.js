@@ -91,7 +91,11 @@
    * ---------------------------------------------------------------------- */
   var coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
   kit.device = coarse ? 'touch' : 'mouse';
+  // perangkat TOMBOL terakhir ('pad' / 'kb'); dipakai ikon di bawah lajur supaya gerakan mouse
+  // saat bermain tidak mengganti ikon controller / keyboard
+  kit.lastKeyDevice = '';
   function setDevice(d) {
+    if (d === 'pad' || d === 'kb') kit.lastKeyDevice = d;
     if (d === kit.device) return;
     kit.device = d;
     document.documentElement.setAttribute('data-input', d);

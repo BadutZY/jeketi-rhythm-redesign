@@ -1,0 +1,454 @@
+/* ==========================================================================
+   LINEUP EDITOR
+   --------------------------------------------------------------------------
+   1) Tombol EDIT LINEUP / FIXED LINEUP di pojok kanan atas bar lineup.
+   2) Layar editor (#lineup-editor): panggung lineup di atas, koleksi kartu di bawah.
+   Gerak masuk / keluar / terbang = WAAPI di features/shop/lineup-editor.js.
+   ========================================================================== */
+
+/* ---------- tombol di bar lineup ---------- */
+#squad-bar.le-covered .sq-cell { visibility: hidden; }
+
+.le-btn {
+  position: absolute; z-index: 10; top: 0; right: calc(var(--sq-pad, 10px) + env(safe-area-inset-right, 0px) + 4px);
+  transform: translateY(-62%); display: inline-flex; align-items: center; gap: .45em; cursor: pointer; pointer-events: auto;
+  padding: .28em .95em .28em .7em; border-radius: 999px; border: 2px solid #fff; color: #fff;
+  background: linear-gradient(180deg, #ff8fc0, #e0488a); box-shadow: 0 3px 0 #9c2a5f, 0 6px 14px rgba(0, 0, 0, .4);
+  font: 800 clamp(10px, 2.7dvh, 14px)/1.1 'Fredoka', var(--font-game, sans-serif); letter-spacing: .08em; white-space: nowrap;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  transition: filter .15s ease, box-shadow .15s ease, opacity .3s ease, translate .38s cubic-bezier(.22, 1, .36, 1), scale .38s cubic-bezier(.22, 1, .36, 1), visibility 0s;
+}
+
+/* modal PLAY THIS SONG? terbuka: tombol turun masuk ke bar sambil memudar, lalu muncul lagi saat modal ditutup */
+#squad-bar.cp-away .le-btn {
+  opacity: 0; translate: 0 70%; scale: .86; visibility: hidden; pointer-events: none;
+  transition: filter .15s ease, box-shadow .15s ease, opacity .24s ease, translate .3s cubic-bezier(.55, 0, .6, 1), scale .3s cubic-bezier(.55, 0, .6, 1), visibility 0s .3s;
+}
+
+.le-btn[hidden] { display: none; }
+
+.le-btn-ic { display: grid; place-items: center; width: 1.25em; height: 1.25em; }
+
+.le-btn-ic svg { width: 100%; height: 100%; }
+
+.le-btn.lock { background: linear-gradient(180deg, #8d7aa6, #5d4b78); box-shadow: 0 3px 0 #3a2c52, 0 6px 14px rgba(0, 0, 0, .4); border-color: rgba(255, 255, 255, .7); }
+
+.le-btn.custom:not(.lock)::after {
+  content: ''; position: absolute; top: -3px; right: -3px; width: .8em; height: .8em; border-radius: 50%;
+  background: #ffe27a; border: 2px solid #fff; box-shadow: 0 0 8px rgba(255, 226, 122, .9);
+}
+
+@media (hover: hover) {
+  .le-btn:hover { filter: brightness(1.1); }
+  .le-btn:not(.lock):hover { animation: le-btn-wig .5s ease-in-out; }
+}
+
+.le-btn:active { box-shadow: 0 1px 0 #9c2a5f; transform: translateY(calc(-62% + 2px)); }
+
+.le-btn:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+
+.le-btn:not(.lock) { animation: le-btn-glow 2.4s ease-in-out infinite; }
+
+@keyframes le-btn-glow { 50% { box-shadow: 0 3px 0 #9c2a5f, 0 0 16px rgba(255, 143, 192, .85); } }
+
+@keyframes le-btn-wig { 25% { rotate: -3deg; } 75% { rotate: 3deg; } }
+
+#squad-bar.le-saved::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 12;
+  background: linear-gradient(105deg, transparent 20%, rgba(255, 238, 170, .55) 50%, transparent 80%);
+  animation: le-bar-sweep .9s ease-out forwards;
+}
+
+@keyframes le-bar-sweep { from { transform: translateX(-110%); } to { transform: translateX(110%); } }
+
+.le-toast {
+  position: fixed; left: 50%; bottom: calc(var(--sq-h, 0px) + 18px); z-index: 2400; transform: translate(-50%, 14px); opacity: 0; pointer-events: none;
+  max-width: 92vw; padding: .5em 1.1em; border-radius: 999px; text-align: center; color: #fff;
+  background: rgba(22, 8, 38, .94); border: 2px solid rgba(255, 226, 122, .7); box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+  font: 700 clamp(10px, 2.8dvh, 14px)/1.25 'Fredoka', var(--font-game, sans-serif); letter-spacing: .08em;
+  transition: opacity .25s ease, transform .35s cubic-bezier(.22, 1, .36, 1);
+}
+
+.le-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- layar editor ---------- */
+#lineup-editor {
+  position: fixed; inset: 0; z-index: 2600; display: none; flex-direction: column; box-sizing: border-box; gap: clamp(4px, 1.2dvh, 10px);
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  --le-pw: clamp(50px, min(7.6vw, 17dvh), 96px);
+  font-family: 'Fredoka', var(--font-game, sans-serif); color: #fff; -webkit-user-select: none; user-select: none; touch-action: manipulation;
+}
+
+#lineup-editor.show { display: flex; }
+
+#lineup-editor.out { pointer-events: none; }
+
+#lineup-editor button { font-family: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+
+.le-backdrop {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 40%, rgba(112, 40, 138, .78), rgba(14, 4, 26, .96) 74%), linear-gradient(180deg, rgba(40, 12, 60, .4), rgba(8, 2, 16, .6));
+}
+
+.le-glow {
+  position: absolute; left: 50%; top: 34%; width: min(130vw, 1100px); aspect-ratio: 1; pointer-events: none; transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(255, 214, 110, .18), rgba(255, 107, 166, .12) 46%, transparent 72%);
+}
+
+.le-glow::after {
+  content: ''; position: absolute; inset: 8%; border-radius: 50%; opacity: .8;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 226, 140, .12) 0 6deg, transparent 6deg 18deg);
+  -webkit-mask-image: radial-gradient(closest-side, #000 20%, transparent 72%); mask-image: radial-gradient(closest-side, #000 20%, transparent 72%);
+  animation: le-rays 30s linear infinite;
+}
+
+@keyframes le-rays { to { transform: rotate(360deg); } }
+
+.le-x {
+  position: absolute; z-index: 8; display: grid; place-items: center; padding: 0; cursor: pointer;
+  top: max(8px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right));
+  width: clamp(34px, 8.6dvh, 44px); height: clamp(34px, 8.6dvh, 44px); border-radius: 50%; font-size: clamp(16px, 4.6dvh, 22px);
+  border: 2px solid rgba(255, 255, 255, .4); background: rgba(255, 255, 255, .12); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  transition: background .2s ease, transform .25s ease;
+}
+
+@media (hover: hover) { .le-x:hover { background: #e0488a; transform: rotate(90deg); } }
+
+.le-x:active { transform: scale(.9); }
+
+#lineup-editor button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+
+/* ---------- header ---------- */
+.le-head { position: relative; z-index: 3; flex: none; display: flex; flex-direction: column; align-items: center; text-align: center; gap: clamp(1px, .6dvh, 5px); padding: 0 52px; }
+
+.le-song { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 3px 14px 3px 3px; border-radius: 999px; background: rgba(255, 255, 255, .1); border: 1.5px solid rgba(255, 255, 255, .22); }
+
+.le-cover { width: clamp(22px, 5.6dvh, 30px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; flex: none; background: linear-gradient(160deg, #ff8fc0, #7cc8ff); }
+
+.le-cover img { width: 100%; height: 100%; object-fit: cover; display: none; }
+
+.le-songtxt { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.1; text-align: left; }
+
+.le-songtxt small { font: 700 clamp(7px, 1.6dvh, 9px)/1 'Fredoka', sans-serif; letter-spacing: .18em; color: #ffe27a; }
+
+.le-songtxt b { font: 700 clamp(10px, 2.5dvh, 14px)/1.1 'Fredoka', sans-serif; max-width: 50vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.le-title {
+  font: 900 clamp(18px, 5.4dvh, 32px)/1.05 var(--font-impact, 'Fredoka', sans-serif); letter-spacing: 1px; text-transform: uppercase;
+  background: linear-gradient(180deg, #fff6c9, #ffd23f 55%, #f09a00); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(90, 40, 0, .55)) drop-shadow(0 0 14px rgba(255, 190, 60, .35));
+}
+
+.le-sub { font: 600 clamp(10px, 2.6dvh, 14px)/1.3 'Fredoka', sans-serif; color: #f1dcff; max-width: min(92vw, 720px); }
+
+.le-sub b { color: #ffe27a; font-weight: 800; }
+
+/* ---------- panggung lineup ---------- */
+.le-stage {
+  position: relative; z-index: 3; flex: var(--le-sg, 1) 1 0; min-height: 0; display: flex; flex-direction: column; gap: clamp(3px, .8dvh, 6px);
+  padding: clamp(4px, 1dvh, 8px) 8px;
+}
+
+.le-panel { position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: 16px; background: linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .03)); border: 1.5px solid rgba(255, 255, 255, .16); }
+
+.le-meter { flex: none; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 10px; }
+
+.le-count, .le-bonus, .le-mode {
+  display: inline-flex; align-items: baseline; gap: .25em; padding: .15em .8em; border-radius: 999px; white-space: nowrap;
+  font: 800 clamp(10px, 2.6dvh, 14px)/1.25 'Fredoka', sans-serif; letter-spacing: .08em; background: rgba(0, 0, 0, .35); border: 1.5px solid rgba(255, 255, 255, .25);
+}
+
+.le-count b { font: 900 1.3em/1 var(--font-impact, 'Fredoka', sans-serif); color: #ffe27a; }
+
+.le-count i { font-style: normal; opacity: .8; }
+
+.le-count small { font-size: .7em; opacity: .65; margin-left: .35em; }
+
+.le-count.full { border-color: #ffe27a; }
+
+.le-count.bad { animation: le-bad .5s ease-out; }
+
+@keyframes le-bad { 30% { background: #e0486a; border-color: #fff; } }
+
+.le-bonus { background: linear-gradient(180deg, #ffe27a, #f0a800); color: #4a2e00; border-color: #fff; box-shadow: 0 2px 0 #a86f00; }
+
+.le-bonus b { font: 900 1.2em/1 var(--font-impact, 'Fredoka', sans-serif); }
+
+.le-mode { color: #fff; }
+
+.le-mode.auto { color: #9ff0c2; border-color: rgba(120, 230, 170, .6); }
+
+.le-row {
+  position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: var(--le-gap, 10px);
+  width: 100%; max-width: var(--le-maxw, 100%); margin: 0 auto; box-sizing: content-box;
+}
+
+.le-slot {
+  position: relative; width: var(--le-cw); aspect-ratio: 3 / 4; flex: none; padding: 0; border: 0; background: none; cursor: pointer; outline: none; border-radius: 8%;
+}
+
+.le-slot.guest { cursor: not-allowed; }
+
+.le-ph {
+  position: absolute; inset: 0; border-radius: 8%; display: grid; place-items: center; box-sizing: border-box;
+  border: 2px dashed rgba(255, 255, 255, .34); background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .04) 0 6px, rgba(255, 255, 255, .09) 6px 12px), rgba(0, 0, 0, .32);
+  transition: opacity .25s ease, border-color .2s ease;
+}
+
+.le-ph b { font: 900 calc(var(--le-cw) * .34)/1 var(--font-impact, 'Fredoka', sans-serif); color: rgba(255, 255, 255, .22); }
+
+.le-ph i { position: absolute; right: 8%; bottom: 7%; width: calc(var(--le-cw) * .16); opacity: .35; }
+
+.le-ph i svg { width: 100%; height: 100%; }
+
+.le-slot.filled .le-ph { opacity: 0; }
+
+@media (hover: hover) { .le-slot.empty:hover .le-ph { border-color: #ffe27a; } }
+
+.le-card { position: absolute; inset: 0; will-change: transform; transition: filter .2s ease; }
+
+.le-card .tcard { position: absolute; inset: 0; width: 100%; }
+
+.le-card.pending { visibility: hidden; }
+
+.le-slot.filled:not(.guest)::after {
+  content: ''; position: absolute; top: -6px; right: -6px; width: clamp(16px, calc(var(--le-cw) * .28), 24px); aspect-ratio: 1; border-radius: 50%; z-index: 5;
+  background: #e0486a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E") center / 56% no-repeat;
+  border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0, 0, 0, .5); opacity: 0; transform: scale(.5); transition: opacity .18s ease, transform .25s cubic-bezier(.34, 1.45, .5, 1); pointer-events: none;
+}
+
+.le-slot.filled:not(.guest):focus-visible::after { opacity: 1; transform: none; }
+
+@media (hover: hover) {
+  .le-slot.filled:not(.guest):hover::after { opacity: 1; transform: none; }
+  .le-slot.filled:not(.guest):hover .le-card { filter: brightness(1.08); }
+}
+
+@media (hover: none) { .le-slot.filled:not(.guest)::after { opacity: .92; transform: none; } }
+
+.le-lockchip {
+  position: absolute; left: 50%; bottom: -6px; z-index: 6; transform: translateX(-50%); display: inline-flex; align-items: center; gap: .25em; white-space: nowrap; pointer-events: none;
+  padding: .1em .6em; border-radius: 999px; background: #5d4b78; border: 1.5px solid #fff; font-size: clamp(7px, calc(var(--le-cw) * .12), 11px); line-height: 1.2; letter-spacing: .08em;
+}
+
+.le-lockchip svg { width: 1em; height: 1em; }
+
+.le-slot.land::before {
+  content: ''; position: absolute; inset: -14%; border-radius: 50%; pointer-events: none; z-index: -1;
+  background: radial-gradient(closest-side, rgba(255, 240, 170, .95), rgba(255, 190, 60, .5) 45%, transparent 72%); animation: le-burst .6s ease-out forwards;
+}
+
+@keyframes le-burst { from { opacity: 0; transform: scale(.4); } 40% { opacity: 1; } to { opacity: 0; transform: scale(1.7); } }
+
+.le-note {
+  position: absolute; left: 50%; bottom: 4px; z-index: 6; translate: -50% 0; max-width: 94%; padding: .25em 1em; border-radius: 999px; text-align: center; white-space: nowrap;
+  background: rgba(224, 72, 106, .95); border: 2px solid #fff; font: 800 clamp(9px, 2.4dvh, 13px)/1.25 'Fredoka', sans-serif; letter-spacing: .06em;
+  opacity: 0; pointer-events: none; transition: opacity .2s ease;
+}
+
+.le-note.on { opacity: 1; }
+
+/* ---------- koleksi ---------- */
+.le-pool { position: relative; z-index: 3; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+
+.le-poolbar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+.le-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.le-tab {
+  --tc: #ff8fc0; display: inline-grid; grid-template-columns: auto auto; grid-template-areas: 'dot name' 'dot sub'; align-items: center; column-gap: .55em; row-gap: 0; cursor: pointer; text-align: left;
+  padding: .28em 1.1em .28em .8em; border-radius: 14px; border: 2px solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .07);
+  transition: background .2s ease, transform .15s ease, border-color .2s ease, box-shadow .25s ease;
+}
+
+.le-tab i, .le-teamchip i { grid-area: dot; width: .9em; height: .9em; border-radius: 50%; background: var(--tc); border: 2px solid #fff; box-shadow: 0 0 8px var(--tc); display: inline-block; }
+
+.le-tab b { grid-area: name; font: 900 clamp(11px, 3dvh, 15px)/1.1 var(--font-impact, 'Fredoka', sans-serif); letter-spacing: .1em; }
+
+.le-tab small { grid-area: sub; font: 700 clamp(7px, 1.9dvh, 10px)/1.2 'Fredoka', sans-serif; letter-spacing: .05em; opacity: .7; white-space: nowrap; }
+
+.le-tab.on { background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 70%, #fff 10%), color-mix(in srgb, var(--tc) 85%, #000)); border-color: #fff; box-shadow: 0 3px 0 rgba(0, 0, 0, .35), 0 0 18px color-mix(in srgb, var(--tc) 70%, transparent); }
+
+.le-tab.on small { opacity: .92; }
+
+@media (hover: hover) { .le-tab:not(.on):hover { background: rgba(255, 255, 255, .18); transform: translateY(-1px); } }
+
+.le-tab:active { transform: scale(.96); }
+
+.le-teamchip { --tc: #ff8fc0; display: inline-flex; align-items: center; gap: .55em; padding: .28em 1.1em .28em .8em; border-radius: 14px; border: 2px solid #fff; background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 70%, #fff 10%), color-mix(in srgb, var(--tc) 85%, #000)); font: 900 clamp(11px, 3dvh, 15px)/1.1 var(--font-impact, 'Fredoka', sans-serif); letter-spacing: .1em; }
+
+.le-hint { font: 700 clamp(8px, 2.1dvh, 11px)/1.2 'Fredoka', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+
+.le-gridwrap {
+  position: relative; flex: 1 1 0; min-height: 0; overflow-y: auto; overflow-x: hidden; border-radius: 14px; padding: 16px 12px; display: flex; -webkit-overflow-scrolling: touch;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, .06), transparent 60%), rgba(0, 0, 0, .3); border: 1.5px solid rgba(255, 255, 255, .14); scrollbar-width: thin; scrollbar-color: rgba(255, 226, 122, .6) transparent; overscroll-behavior: contain;
+}
+
+.le-grid { margin: auto; display: flex; flex-direction: column; align-items: center; gap: var(--le-gap, 12px); }
+
+.le-prow { display: flex; justify-content: center; align-items: flex-start; gap: var(--le-gap, 12px); }
+
+.le-own {
+  --tc: #ff8fc0; position: relative; width: calc(var(--le-pw) + 16px); box-sizing: border-box; padding: 8px 8px 5px; border-radius: 14px; border: 1.5px solid rgba(255, 255, 255, .16); cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; outline: none; flex: none;
+  background: radial-gradient(ellipse at 50% 108%, color-mix(in srgb, var(--tc) 55%, transparent), transparent 70%), linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .02));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 4px 10px rgba(0, 0, 0, .35);
+  transition: transform .22s cubic-bezier(.34, 1.45, .5, 1), filter .25s ease, border-color .2s ease, box-shadow .25s ease;
+}
+
+.le-own[hidden] { display: none; }
+
+.le-own .tcard { cursor: inherit; transition: filter .45s ease, opacity .45s ease; }
+
+.le-own .tc-badge { scale: .78; transform-origin: 0 0; }
+
+.le-own .tc-glow { opacity: .55; }
+
+.le-nm { transition: filter .45s ease, opacity .45s ease; font: 800 clamp(9px, 2.3dvh, 12px)/1.2 'Fredoka', sans-serif; letter-spacing: .06em; text-transform: uppercase; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 rgba(0, 0, 0, .7); }
+
+@media (hover: hover) { .le-own:not(.in):hover { transform: translateY(-5px) scale(1.05); border-color: var(--tc); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 10px 18px rgba(0, 0, 0, .5), 0 0 18px color-mix(in srgb, var(--tc) 65%, transparent); z-index: 2; } }
+
+.le-own:focus-visible { transform: translateY(-5px) scale(1.05); border-color: #ffd23f; box-shadow: 0 0 0 3px #ffd23f, 0 10px 18px rgba(0, 0, 0, .5); }
+
+.le-own.in { border-color: rgba(98, 224, 150, .75); }
+
+.le-own.in .tcard, .le-own.in .le-nm { filter: grayscale(.75) brightness(.5); opacity: .85; }
+
+.le-ribbon { position: absolute; left: 50%; top: calc(8px + var(--le-pw) * .5); z-index: 4; translate: -50% -50%; padding: .12em .7em; border-radius: 999px; white-space: nowrap; pointer-events: none; opacity: 0; scale: .6; background: linear-gradient(180deg, #62e096, #2f9e6a); border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .5); font: 900 clamp(7px, calc(var(--le-pw) * .12), 11px)/1.3 'Fredoka', sans-serif; letter-spacing: .08em; transition: opacity .25s ease, scale .35s cubic-bezier(.34, 1.45, .5, 1); }
+
+.le-own.in .le-ribbon { opacity: 1; scale: 1; }
+
+.le-tick {
+  position: absolute; top: 10px; right: 10px; z-index: 4; display: grid; place-items: center; width: clamp(16px, calc(var(--le-pw) * .3), 26px); aspect-ratio: 1; border-radius: 50%;
+  background: linear-gradient(180deg, #62e096, #2f9e6a); border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0, 0, 0, .5); transform: scale(0); pointer-events: none; transition: transform .3s cubic-bezier(.34, 1.45, .5, 1);
+}
+
+/* saat kartu terbang mendarat menimpa kartu koleksi: ganti tampilan tanpa animasi */
+.le-own.snap, .le-own.snap * { transition: none !important; animation: none !important; }
+
+.le-tick svg { width: 62%; height: 62%; }
+
+.le-own.in .le-tick { transform: scale(1); }
+
+.le-empty { display: none; position: absolute; inset: 0; place-items: center; text-align: center; padding: 16px; font: 700 clamp(11px, 3dvh, 16px)/1.5 'Fredoka', sans-serif; color: rgba(255, 255, 255, .8); pointer-events: none; }
+
+.le-empty.on { display: grid; }
+
+.le-empty b { color: #ffe27a; }
+
+/* ---------- footer ---------- */
+.le-foot { position: relative; z-index: 4; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+.le-tools, .le-main { display: flex; align-items: center; gap: 8px; }
+
+.le-tool, .le-cancel, .le-save {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4em; cursor: pointer; border-radius: 999px; border: 3px solid #fff; transition: transform .15s ease, filter .15s ease, opacity .2s ease;
+  touch-action: manipulation;
+}
+
+.le-tool { min-height: clamp(30px, 7.6dvh, 42px); padding: 0 clamp(10px, 1.6vw, 18px); border-color: rgba(255, 255, 255, .5); background: rgba(255, 255, 255, .12); font: 800 clamp(10px, 2.8dvh, 14px)/1 'Fredoka', sans-serif; letter-spacing: .08em; }
+
+.le-tool svg { width: 1.2em; height: 1.2em; }
+
+.le-cancel, .le-save { min-height: clamp(36px, 9dvh, 52px); padding: 0 clamp(16px, 2.6vw, 30px); font: 900 clamp(14px, 3.8dvh, 22px)/1 var(--font-impact, 'Fredoka', sans-serif); letter-spacing: 1px; text-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+
+.le-cancel { background: linear-gradient(180deg, #ff9db4, #e0486a); box-shadow: 0 4px 0 #a02a48; }
+
+.le-save { background: linear-gradient(180deg, #62e096, #2f9e6a); box-shadow: 0 4px 0 #1f7049; min-width: clamp(130px, 22vw, 200px); animation: cp-yes-glow 1.5s ease-in-out infinite; }
+
+.le-save svg { width: 1.2em; height: 1.2em; }
+
+.le-tool:disabled, .le-save:disabled { opacity: .4; cursor: not-allowed; animation: none; filter: grayscale(.5); }
+
+@media (hover: hover) { .le-tool:not(:disabled):hover, .le-cancel:hover, .le-save:not(:disabled):hover { transform: translateY(-2px); filter: brightness(1.08); } }
+
+.le-tool:not(:disabled):active, .le-cancel:active, .le-save:not(:disabled):active { transform: translateY(3px); }
+
+/* ---------- efek terbang ---------- */
+.le-fly { position: fixed; z-index: 20; pointer-events: none; will-change: transform, opacity; }
+
+.le-fly .le-card, .le-fly .le-own { position: absolute; inset: 0; }
+
+.le-fly.trail { filter: drop-shadow(0 0 10px rgba(255, 214, 110, .9)) drop-shadow(0 8px 10px rgba(0, 0, 0, .45)); }
+
+.le-spark { position: fixed; z-index: 21; pointer-events: none; border-radius: 2px; background: linear-gradient(135deg, #fff9d6, #ffd23f); box-shadow: 0 0 10px rgba(255, 214, 110, .95); }
+
+.le-stamp {
+  position: absolute; left: 50%; top: 42%; z-index: 30; display: inline-flex; align-items: center; gap: .4em; pointer-events: none; opacity: 0;
+  padding: .3em 1em; border-radius: 14px; border: 4px solid #fff; color: #4a2e00; background: linear-gradient(180deg, #ffe27a, #f0a800); box-shadow: 0 6px 0 #a86f00, 0 0 40px rgba(255, 214, 110, .8);
+  font: 900 clamp(20px, 7dvh, 40px)/1 var(--font-impact, 'Fredoka', sans-serif); letter-spacing: 2px; white-space: nowrap;
+}
+
+.le-stamp svg { width: 1em; height: 1em; }
+
+@media (max-height: 430px) {
+  .le-song { display: none; }
+  .le-hint { display: none; }
+  .le-head { gap: 0; }
+}
+
+@media (max-width: 560px) and (orientation: portrait) {
+  .le-head { padding: 0 46px; }
+  .le-foot { justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .le-glow::after, .le-save, .le-btn:not(.lock) { animation: none; }
+  .le-btn, #squad-bar.cp-away .le-btn { transition-duration: .01s; transition-delay: 0s; }
+  .le-own, .le-tick { transition: none; }
+}
+
+/* tahap 1 animasi masuk: hanya panggung lineup yang tampil, koleksi + tombol menunggu */
+#lineup-editor.stage-only .le-pool, #lineup-editor.stage-only .le-foot { visibility: hidden; opacity: 0; }
+
+/* slot tujuan menyala selama kartu terbang menuju ke sana */
+.le-slot.target .le-ph { border-color: #ffe27a; border-style: solid; background: radial-gradient(closest-side, rgba(255, 226, 122, .3), rgba(0, 0, 0, .32)); animation: le-target .7s ease-in-out infinite alternate; }
+
+@keyframes le-target { from { box-shadow: 0 0 0 rgba(255, 226, 122, 0); } to { box-shadow: 0 0 20px rgba(255, 226, 122, .85); } }
+
+/* jejak percikan di sepanjang jalur terbang */
+.le-trail { position: fixed; z-index: 19; width: 10px; height: 10px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fff9d6, #ffd23f 60%, transparent 72%); box-shadow: 0 0 10px rgba(255, 214, 110, .95); }
+
+/* ==========================================================================
+   DRAG & DROP
+   ========================================================================== */
+.le-own { cursor: grab; -webkit-touch-callout: none; }
+
+.le-slot.filled:not(.guest) { cursor: grab; touch-action: none; -webkit-touch-callout: none; }
+
+/* kartu koleksi yang sedang diangkat: tinggal bayangan redup sampai kartunya dilepas */
+.le-own.grab { border-style: dashed; border-color: rgba(255, 255, 255, .4); }
+
+.le-own.grab .tcard, .le-own.grab .le-nm { opacity: .25; filter: grayscale(.5); transition-duration: .2s; }
+
+#lineup-editor.dragging, #lineup-editor.dragging * { cursor: grabbing !important; }
+
+#lineup-editor.dragging .le-own, #lineup-editor.dragging .le-slot, #lineup-editor.dragging .le-tab { pointer-events: none; }
+
+#lineup-editor.dragging .le-slot::after { opacity: 0 !important; transform: scale(.5) !important; }
+
+/* lineup penuh: kartu di slot yang dibidik akan DIGANTI */
+.le-slot.swap { outline: 3px dashed #ffe27a; outline-offset: 4px; }
+
+.le-slot.swap .le-card { scale: .93; filter: brightness(.65) saturate(.6); }
+
+.le-card { transition: filter .2s ease, scale .25s cubic-bezier(.22, 1, .36, 1); }
+
+/* sorotan area tujuan */
+.le-panel { transition: border-color .2s ease, box-shadow .25s ease; }
+
+.le-stage.drop-add .le-panel { border-color: #ffe27a; box-shadow: 0 0 26px rgba(255, 226, 122, .35), inset 0 0 34px rgba(255, 226, 122, .12); }
+
+.le-gridwrap { transition: border-color .2s ease, box-shadow .25s ease; }
+
+.le-pool.drop-remove .le-gridwrap { border-color: #ff8fa8; box-shadow: 0 0 22px rgba(255, 100, 140, .45), inset 0 0 40px rgba(255, 100, 140, .18); }
+
+.le-droptip {
+  position: absolute; left: 50%; top: 44px; z-index: 6; pointer-events: none; opacity: 0; transform: translate(-50%, -8px) scale(.9); white-space: nowrap;
+  padding: .25em 1em; border-radius: 999px; background: rgba(224, 72, 106, .95); border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, .45);
+  font: 800 clamp(9px, 2.4dvh, 13px)/1.25 'Fredoka', sans-serif; letter-spacing: .08em; transition: opacity .2s ease, transform .3s cubic-bezier(.34, 1.45, .5, 1);
+}
+
+.le-pool.drop-remove .le-droptip { opacity: 1; transform: translate(-50%, 0) scale(1); }
+
+/* kartu terbang mendarat menimpa kartu koleksi: ganti tampilan tanpa animasi (sudah ada di atas) */

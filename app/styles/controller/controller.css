@@ -87,21 +87,24 @@
 #gp-pausehint.on { opacity: .9; }
 
 /* ---- lencana tombol di sudut tombol header (Shop, My Cards, Option, dst.) ---- */
-#gp-badges, #gp-optbadges { position: fixed; inset: 0; z-index: calc(var(--gp-z) - 2); pointer-events: none; opacity: 0; transition: opacity .2s; }
+#gp-badges, #gp-optbadges, #gp-lebadges, #gp-cfbadges { position: fixed; inset: 0; z-index: calc(var(--gp-z) - 2); pointer-events: none; opacity: 0; transition: opacity .2s; }
 
-#gp-badges.on, #gp-optbadges.on { opacity: 1; }
+#gp-badges.on, #gp-optbadges.on, #gp-lebadges.on, #gp-cfbadges.on { opacity: 1; }
 
-#gp-badges .gp-badge, #gp-optbadges .gp-badge {
+/* lencana LT / RT di EDIT LINEUP harus berada di atas cincin fokus (#gp-ring) */
+#gp-lebadges, #gp-cfbadges { z-index: calc(var(--gp-z) + 6); }
+
+#gp-badges .gp-badge, #gp-optbadges .gp-badge, #gp-lebadges .gp-badge, #gp-cfbadges .gp-badge {
   --bs: 32px; position: absolute; left: 0; top: 0; display: none; align-items: center; justify-content: center; box-sizing: border-box;
   height: var(--bs); min-width: var(--bs); padding: 2px 3px; border-radius: 999px; will-change: transform;
   background: rgba(34, 20, 44, .92); border: 2px solid #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, .45), 0 0 0 2px rgba(34, 20, 44, .55);
 }
 
-#gp-badges .gp-badge.vis, #gp-optbadges .gp-badge.vis { display: flex; animation: gp-badge-in .28s cubic-bezier(.2, 1.4, .4, 1); }
+#gp-badges .gp-badge.vis, #gp-optbadges .gp-badge.vis, #gp-lebadges .gp-badge.vis, #gp-cfbadges .gp-badge.vis { display: flex; animation: gp-badge-in .28s cubic-bezier(.2, 1.4, .4, 1); }
 
-#gp-badges .gp-badge .gp-g, #gp-optbadges .gp-badge .gp-g { height: 100%; width: auto; max-width: none; }
+#gp-badges .gp-badge .gp-g, #gp-optbadges .gp-badge .gp-g, #gp-lebadges .gp-badge .gp-g, #gp-cfbadges .gp-badge .gp-g { height: 100%; width: auto; max-width: none; }
 
-#gp-badges .gp-badge .gp-cap, #gp-optbadges .gp-badge .gp-cap { font-size: calc(var(--bs) * .34); }
+#gp-badges .gp-badge .gp-cap, #gp-optbadges .gp-badge .gp-cap, #gp-lebadges .gp-badge .gp-cap, #gp-cfbadges .gp-badge .gp-cap { font-size: calc(var(--bs) * .34); }
 
 @keyframes gp-badge-in { from { opacity: 0; scale: .5; } to { opacity: 1; scale: 1; } }
 
@@ -124,7 +127,7 @@
 html[data-input="mouse"] #gp-hints, html[data-input="touch"] #gp-hints { opacity: 0 !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  #gp-ring, #gp-hints, #gp-toast, #gp-lanes, #gp-badges, #gp-optbadges { transition: none; }
-  #gp-badges .gp-badge.vis, #gp-optbadges .gp-badge.vis { animation: none; }
+  #gp-ring, #gp-hints, #gp-toast, #gp-lanes, #gp-badges, #gp-optbadges, #gp-lebadges, #gp-cfbadges { transition: none; }
+  #gp-badges .gp-badge.vis, #gp-optbadges .gp-badge.vis, #gp-lebadges .gp-badge.vis, #gp-cfbadges .gp-badge.vis { animation: none; }
   #gp-ring.on { animation: none; }
 }
