@@ -10,8 +10,13 @@ function proceedSong(song) {
     if (matchMedia('(pointer: coarse)').matches) { tryFullscreen(); tryLandscapeLock(); }
     startSong(song);
   };
-  if (window.Shop && Shop.openLineup(song, go)) return;
-  go();
+  const lineup = () => {
+    if (window.Shop && Shop.openLineup(song, go)) return;
+    go();
+  };
+  // PC / laptop: tanya 1 atau 2 pemain setelah YES dan sebelum pilih center
+  if (vsAvailable()) { vsAskPlayers(song, (n) => { if (n === 2) vsStartPick(song, go); else lineup(); }); return; }
+  lineup();
 }
 
 async function startSong(song) {

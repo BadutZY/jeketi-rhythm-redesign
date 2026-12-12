@@ -23,7 +23,7 @@
   var OVERLAYS = [
     '#option-overlay.show', '#confirm-play.show', '#mods-panel.show', '#daily-screen.show', '#credits-screen.show',
     '.sh-screen.show', '#card-viewer.show', '#member-sheet.show', '#sell-confirm', '.sh-modal', '#center-stage.show', '#lineup-editor.show',
-    '#lb-pop.show', '#lb-name.show', '#pause-overlay.show', '#results.show', '#gifts-overlay'
+    '#lb-pop.show', '#lb-name.show', '#pause-overlay.show', '#results.show', '#gifts-overlay', '#vs-players.show', '#vs-results.show'
   ];
   function overlaySig() {
     var s = '';
@@ -346,14 +346,14 @@
     if (d) { ringShow(d.el); navSound(); }
   }
 
-  var BACK_SEL = ['#btn-back', '#btn-go-back', '.cp-x', '.opt-x', '.md-x', '.sh-mx', '.sh-back', '#cards-back-btn', '.oc-no', '.cs-no', '.le-cancel', '#back-to-main-btn',
+  var BACK_SEL = ['#btn-back', '#btn-go-back', '.cp-x', '.opt-x', '.md-x', '.sh-mx', '.sh-back', '#cards-back-btn', '.oc-no', '.cs-no', '.vp-x', '.le-cancel', '#back-to-main-btn',
     '[aria-label="Back"]', '[aria-label="Close"]', '.pk-done'];
   // Layar yang TIDAK punya handler Escape sendiri (Card Shop + modal-nya). Esc di sana hanya "ditelan" handler global
   // (lane-input.js: preventDefault tanpa efek), jadi sendKey() melapor 'handled' padahal tidak ada yang tertutup.
   // Layar seperti ini ditutup lewat tombol miliknya: [selector layar, tombol tutup]. Yang paling atas dicek lebih dulu.
   var NO_ESC = [['.sh-modal.in', '.sh-mx'], ['.sh-screen.show', '.sh-back']];
   // bila salah satu ini terbuka, ia punya handler Escape sendiri (atau berada di atas layar di atas)
-  var ESC_ABOVE = '#pack-overlay, #tz, #center-stage.show, #lineup-editor.show, #card-viewer.show, #member-sheet.show, #sell-confirm, #option-overlay.show, #confirm-play.show, #mods-panel.show, #gifts-overlay, #pause-overlay.show, #results.show';
+  var ESC_ABOVE = '#pack-overlay, #tz, #center-stage.show, #lineup-editor.show, #card-viewer.show, #member-sheet.show, #sell-confirm, #option-overlay.show, #confirm-play.show, #mods-panel.show, #gifts-overlay, #pause-overlay.show, #results.show, #vs-players.show, #vs-results.show';
   function closeNoEsc() {
     if (document.querySelector(ESC_ABOVE)) return false;
     for (var i = 0; i < NO_ESC.length; i++) {

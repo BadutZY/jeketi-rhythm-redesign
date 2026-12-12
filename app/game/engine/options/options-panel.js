@@ -102,9 +102,14 @@ optionEl.innerHTML = `
 
         <section class="opt-pane" id="opt-pane-keys" data-pane="keys" role="tabpanel" aria-labelledby="opt-tab-keys" style="--pc:#ff9a3c">
           <header class="opt-pane-h" style="--k:0"><b>CONTROLS</b><span>Pick the keyboard key for each lane.</span></header>
-          <div class="opt-set opt-keyset" id="opt-keys-block" style="--k:1;--ic:#ffb36b">
+          <div class="opt-subtabs" role="tablist" aria-label="Control profile" style="--k:0">
+            <button type="button" class="opt-subtab" role="tab" id="opt-sub-p1" data-sub="p1" aria-selected="true" aria-controls="opt-subpane-p1" style="--sc:#ff6ba6">PLAYER 1</button>
+            <button type="button" class="opt-subtab" role="tab" id="opt-sub-p2" data-sub="p2" aria-selected="false" tabindex="-1" aria-controls="opt-subpane-p2" style="--sc:#4da8ff">PLAYER 2</button>
+          </div>
+          <div class="opt-subpane" id="opt-subpane-p1" data-sub="p1" role="tabpanel" aria-labelledby="opt-sub-p1" style="--k:1">
+          <div class="opt-set opt-keyset" id="opt-keys-block" style="--k:0;--ic:#ff6ba6">
             <span class="opt-ico">${OI(OPT_ICONS.kb)}</span>
-            <div class="opt-txt"><span class="opt-label">Lane Keys</span><span class="opt-desc" id="opt-keys-msg">PC only. Click a lane, then press the key you want.</span></div>
+            <div class="opt-txt"><span class="opt-label">PLAYER 1 Keyboard Keys</span><span class="opt-desc" id="opt-keys-msg">Also used for solo play. Click a lane, then press the key you want.</span></div>
             <button type="button" class="opt-toggle opt-keys-reset" id="opt-keys-reset">RESET</button>
             <div class="opt-keys" id="opt-keys">
               <button type="button" class="opt-key" data-lane="0"></button>
@@ -113,6 +118,8 @@ optionEl.innerHTML = `
               <button type="button" class="opt-key" data-lane="3"></button>
             </div>
           </div>
+          </div>
+          <div class="opt-subpane" id="opt-subpane-p2" data-sub="p2" role="tabpanel" aria-labelledby="opt-sub-p2" style="--k:1" hidden></div>
         </section>
 
         <section class="opt-pane" id="opt-pane-look" data-pane="look" role="tabpanel" aria-labelledby="opt-tab-look" style="--pc:#2fb457">
@@ -168,7 +175,7 @@ const optExtra = optionEl.querySelector('#opt-extra'), optExtraV = optionEl.quer
 const speedDemo = optionEl.querySelector('#opt-speed-demo'), speedDemoNotes = speedDemo.querySelectorAll('.osd-note');
 const optKeyBtns = Array.from(optionEl.querySelectorAll('.opt-key'));
 const optKeysMsg = optionEl.querySelector('#opt-keys-msg'), optKeysReset = optionEl.querySelector('#opt-keys-reset');
-const KEYS_MSG = 'PC only. Click a lane, then press the key you want.';
+const KEYS_MSG = 'Also used for solo play. Click a lane, then press the key you want.';
 let rebindLane = -1;
 let speedAnims = [];
 let optTabIdx = 0;
@@ -207,22 +214,24 @@ function syncKeys() {
   optKeysMsg.textContent = rebindLane >= 0 ? 'Press a key for this lane (Esc to cancel).' : KEYS_MSG;
   optKeysReset.style.visibility = OPT.keys.every((k, i) => k === DEFAULT_KEYS[i]) ? 'hidden' : '';
 }
-function cancelRebind() { if (rebindLane >= 0) { rebindLane = -1; syncKeys(); } }
+function cancelRebind() { if (rebindLane >= 0) { rebindLane = -1; syncKeys(); } if (window.VersusOptions) VersusOptions.cancel(); }
 function setLaneKey(lane, code) {
   const other = OPT.keys.indexOf(code);
   if (other >= 0 && other !== lane) OPT.keys[other] = OPT.keys[lane];
   OPT.keys[lane] = code;
   rebuildKeyMap();
+  vsRebuildKeymap();   // Player 1 di mode 2 pemain memakai tombol yang sama
   saveOpt();
 }
 optKeyBtns.forEach((b, i) => b.addEventListener('click', () => { rebindLane = rebindLane === i ? -1 : i; syncKeys(); }));
-optKeysReset.addEventListener('click', () => { rebindLane = -1; OPT.keys = DEFAULT_KEYS.slice(); rebuildKeyMap(); saveOpt(); syncKeys(); });
+optKeysReset.addEventListener('click', () => { rebindLane = -1; OPT.keys = DEFAULT_KEYS.slice(); rebuildKeyMap(); vsRebuildKeymap(); saveOpt(); syncKeys(); });
 document.addEventListener('keydown', (e) => {
   if (rebindLane < 0) return;
   e.preventDefault(); e.stopImmediatePropagation();
   if (e.repeat) return;
   if (e.code === 'Escape') { cancelRebind(); return; }
   if (RESERVED_KEYS.indexOf(e.code) >= 0 || !e.code) return;
+  if (VS.cfg.keys[1].indexOf(e.code) >= 0) { optKeysMsg.textContent = 'Already used by PLAYER 2. Pick another key.'; return; }
   setLaneKey(rebindLane, e.code);
   rebindLane = -1;
   syncKeys();

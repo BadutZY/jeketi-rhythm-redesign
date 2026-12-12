@@ -403,16 +403,22 @@
 /* ------------------------------ HUD saat bermain ------------------------------ */
 #mods-hud {
   position: fixed; z-index: 101; display: none; pointer-events: none;
-  flex-wrap: wrap; justify-content: center; gap: 6px;
+  flex-wrap: nowrap; justify-content: center; align-items: center;
   top: calc(var(--gp-life-y, 160px) + var(--gp-life-h, 14px) + 18px);
-  left: calc(var(--gp-rx, 80vw) - var(--gp-cw, 120px) / 2);
-  width: var(--gp-cw, 120px);
+  left: var(--gp-rx, 80vw);
+  translate: -50% 0; width: max-content;
 }
 
 #mods-hud.show { display: flex; }
 
 /* lencana ikon: bulat, gradasi warna mod, bingkai putih, bayangan bawah seperti tombol game */
-#mods-hud { --bd: clamp(22px, calc(var(--gp-h, 100dvh) * .05), 36px); gap: calc(var(--bd) * .2); }
+/* ukuran lencana ikut lebar kolom skor supaya selalu muat satu baris, tepat di tengah bawah skor */
+#mods-hud {
+  --bd: min(clamp(22px, calc(var(--gp-h, 100dvh) * .05), 36px), calc(var(--gp-cw, 240px) / 8));
+  gap: calc(var(--bd) * .2); padding: calc(var(--bd) * .22) calc(var(--bd) * .34) calc(var(--bd) * .28);
+  border-radius: 999px; background: rgba(14, 6, 28, .82); border: 2px solid rgba(253, 251, 247, .4);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .35);
+}
 
 #mods-hud .md-badge {
   --mc: #7b4ae0; --mc2: #5632ad;

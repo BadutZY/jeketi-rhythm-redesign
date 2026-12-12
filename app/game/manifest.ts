@@ -135,6 +135,7 @@ export const SCRIPT_BUNDLES: readonly ScriptBundle[] = [
       "engine/pause/pause-menu",
       "engine/game-over/game-over-screen",
       "engine/gameplay/config",
+      "engine/versus/versus-state",
       "engine/gameplay/run-state",
       "engine/settings/options-store",
       "engine/mods/mod-rules",
@@ -180,6 +181,10 @@ export const SCRIPT_BUNDLES: readonly ScriptBundle[] = [
       "engine/results/high-score-view",
       "engine/options/options-panel",
       "engine/options/save-data",
+      "engine/versus/versus-stage",
+      "engine/versus/versus-input",
+      "engine/versus/versus-flow",
+      "engine/versus/versus-options",
       "engine/input/lane-input",
       "engine/gameplay/game-loop",
       "engine/app/bootstrap",
@@ -219,7 +224,7 @@ export const SCRIPT_BUNDLES: readonly ScriptBundle[] = [
 ];
 
 /** Versi cache script; naikkan saat file game berubah agar browser memuat ulang. */
-export const SCRIPT_VERSION = 97;
+export const SCRIPT_VERSION = 100;
 
 export function findBundle(name: string): ScriptBundle | undefined {
   return SCRIPT_BUNDLES.find((bundle) => bundle.name === name);

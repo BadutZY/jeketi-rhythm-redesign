@@ -5,7 +5,7 @@
    ========================================================================== */
 
 const SAVE_PREFIX = 'jeketi.';
-const SAVE_SKIP = ['jeketi.options', 'jeketi.q', 'jeketi.points', 'jeketi.daily'];
+const SAVE_SKIP = ['jeketi.options', 'jeketi.q', 'jeketi.points', 'jeketi.daily', 'jeketi.vs'];
 const SAVE_SHOP = 'jeketi.shop';
 function shopStrip(v) {
   try { const o = JSON.parse(v); delete o.cd; delete o.firstDone; return JSON.stringify(o); } catch (e) { return v; }

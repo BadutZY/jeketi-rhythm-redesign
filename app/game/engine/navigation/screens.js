@@ -9,6 +9,7 @@ function setHudVisible(visible) {
   if (!visible && window.Shop) Shop.hideHud();
   scoreEl.style.display = visible ? '' : 'none';
   lifeEl.classList.toggle('show', visible);
+  if (VS.on) vsHudVisible(visible);
   if (window.Mods) Mods.hudVisible(visible);
 }
 
@@ -22,6 +23,7 @@ function hideTransientHud() {
 }
 
 function hideAllOverlays() {
+  vsExit();
   PLAY_RATE = 1; applyPlayRate();
   try { exitHighScoreView(); } catch (e) {  }
   optionEl.classList.remove('show');

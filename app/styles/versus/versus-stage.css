@@ -1,0 +1,180 @@
+/* ==========================================================================
+   VERSUS STAGE (MODE 2 PEMAIN)
+   --------------------------------------------------------------------------
+   Layar terbagi: [lintasan P1] [skor + combo P1 | skor + combo P2] [lintasan P2].
+   Aturan HUD asli (hud.css) dipakai ulang untuk kedua pemain lewat :is(#id, [data-vs]);
+   file ini hanya mengatur POSISI dan tampilan tambahan, dan hanya aktif di :root.vs-on.
+   ========================================================================== */
+
+:root.vs-on {
+  --vs-cw: clamp(230px, 21vw, 420px);                       /* lebar kolom skor tengah */
+  --vs-pw: calc((100vw - var(--vs-cw)) / 2);                /* lebar tiap panel lintasan */
+  --vs-sw: calc(var(--vs-cw) / 2 - 14px);                   /* lebar tumpukan combo + skor + life */
+  --vs-x1: calc(var(--vs-pw) + var(--vs-cw) * 0.25);        /* pusat tumpukan pemain 1 (setengah kiri kolom) */
+  --vs-x2: calc(var(--vs-pw) + var(--vs-cw) * 0.75);        /* pusat tumpukan pemain 2 (setengah kanan kolom) */
+  --vs-c1: #ff6ba6;
+  --vs-c2: #4da8ff;
+
+  --gp-cw: var(--vs-sw);
+  --gp-fw: min(calc(var(--vs-pw) * 0.94), calc(var(--gp-h) * 1.15), 820px);
+  --gp-score-fs: clamp(11px, calc(var(--vs-sw) * 0.085), 24px);
+  --gp-combo-fs: clamp(22px, min(calc(var(--gp-h) * 0.075), calc(var(--vs-sw) * 0.3)), 56px);
+  --gp-track-gap: 0px;
+}
+
+/* ---- dua panel lintasan ---- */
+:root.vs-on #playfield {
+  right: auto !important;
+  width: var(--vs-pw) !important;
+}
+
+.vs-pane {
+  position: absolute; top: 0; bottom: 0; right: 0;
+  width: var(--vs-pw);
+  z-index: 1;
+  touch-action: none;
+}
+
+.vs-pane .vs-cv {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  display: block; pointer-events: none;
+}
+
+.vs-pane .vs-cv + .vs-cv { transform: translateZ(0); }
+
+:root.vs-on #playfield::before,
+.vs-pane::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse calc(var(--gp-fw) * 0.62) calc(var(--gp-h) * 0.2) at 50% 78%,
+      rgba(255, 107, 166, 0.30) 0%, rgba(255, 107, 166, 0.10) 55%, transparent 100%),
+    radial-gradient(ellipse 40% 34% at 50% 0%, rgba(120, 90, 255, 0.12) 0%, transparent 100%);
+}
+
+.vs-pane::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 78% 82% at 50% 58%, transparent 58%, rgba(3, 1, 8, 0.5) 100%);
+}
+
+/* ---- kolom tengah ---- */
+#vs-mid {
+  position: fixed; top: 0; bottom: 0; left: var(--vs-pw); width: var(--vs-cw);
+  z-index: 90; pointer-events: none; display: none;
+  background: linear-gradient(90deg, rgba(255, 107, 166, 0.07), rgba(14, 6, 28, 0.78) 22%, rgba(14, 6, 28, 0.78) 78%, rgba(77, 168, 255, 0.07));
+  box-shadow: inset 2px 0 0 rgba(255, 107, 166, 0.5), inset -2px 0 0 rgba(77, 168, 255, 0.5), 0 0 32px rgba(0, 0, 0, 0.55);
+}
+
+#vs-mid.show { display: block; animation: vs-mid-in 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes vs-mid-in { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+
+#vs-mid .vs-div {
+  position: absolute; left: 50%; top: 12%; bottom: 12%; width: 2px; translate: -50% 0;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.28) 25%, rgba(255, 255, 255, 0.28) 75%, transparent);
+}
+
+#vs-mid .vs-tag {
+  position: absolute; top: calc(var(--gp-h) * 0.23 - 2.6em); translate: -50% 0;
+  padding: 0.28em 1.1em; font: 900 clamp(12px, calc(var(--gp-h) * 0.022), 18px) / 1 var(--font-impact, sans-serif);
+  font-style: normal; letter-spacing: 0.14em; color: #fff;
+  border: 3px solid var(--gp-ink); border-radius: 999px;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+#vs-mid .vs-t1 { left: 25%; background: linear-gradient(180deg, #ff8fbc, #e0488a); box-shadow: 0 0 0 3px var(--gp-ring), 0 3px 0 3px var(--gp-ink), 0 0 16px rgba(255, 107, 166, 0.6); }
+
+#vs-mid .vs-t2 { left: 75%; background: linear-gradient(180deg, #86c4ff, #2f7fd8); box-shadow: 0 0 0 3px var(--gp-ring), 0 3px 0 3px var(--gp-ink), 0 0 16px rgba(77, 168, 255, 0.6); }
+
+body.intro-hud #vs-mid { opacity: 0 !important; transition: none !important; animation: none !important; }
+
+body.intro-hud-in #vs-mid { transition: opacity 700ms ease-out !important; }
+
+/* ---- HUD pemain 1 (elemen asli) di setengah kiri kolom, tengah-atas panel kiri ---- */
+:root.vs-on #score, :root.vs-on #combo, :root.vs-on #life { --gp-rx: var(--vs-x1); }
+
+:root.vs-on #judgement, :root.vs-on #timing, :root.vs-on #tier-banner {
+  left: calc(var(--vs-pw) / 2);
+  width: min(calc(var(--vs-pw) * 0.92), 360px);
+}
+
+:root.vs-on #miss-flash { right: auto; width: calc(var(--vs-pw) + 8px); }
+
+/* warna skor mengikuti tier combo pemain masing-masing (bukan tier latar) */
+:root.vs-on :is(#score, [data-vs="score"])[data-tier="1"] { color: var(--sakura); text-shadow: 0 0 6px var(--sakura); }
+:root.vs-on :is(#score, [data-vs="score"])[data-tier="2"] { color: var(--sky); text-shadow: 0 0 6px var(--sky); }
+:root.vs-on :is(#score, [data-vs="score"])[data-tier="3"] { color: var(--gold); text-shadow: 0 0 6px var(--gold); }
+:root.vs-on :is(#score, [data-vs="score"])[data-tier="4"] { color: #d65bff; text-shadow: 0 0 6px #d65bff; }
+
+/* kartu cheer: satu per panel, di tengah-atas lintasan masing-masing */
+.card-cheer.vs-cheer-1 { left: calc(var(--vs-pw) / 2); }
+.card-cheer.vs-cheer-2 { left: calc(100% - var(--vs-pw) / 2); }
+
+/* ---- hitung mundur: angka biasa (gaya solo) di tengah lintasan tiap pemain ---- */
+:root.vs-on #countdown {
+  inset: 0; translate: none; -webkit-text-stroke: 0; text-shadow: none;
+}
+
+:root.vs-on #countdown .cd-side {
+  position: absolute; top: 42%; left: calc(var(--vs-pw) / 2); translate: -50% -50%;
+}
+
+:root.vs-on #countdown .cd-p2 { left: calc(100% - var(--vs-pw) / 2); }
+
+:root.vs-on #countdown b {
+  display: block; font-weight: 900; line-height: 1; font-size: clamp(70px, min(24vh, calc(var(--vs-pw) * 0.5)), 160px);
+  color: var(--paper); -webkit-text-stroke: 3px var(--black); paint-order: stroke fill; text-shadow: 5px 5px 0 rgba(0, 0, 0, 0.6);
+}
+
+/* ---- ikon mod: satu baris di tengah kolom, di bawah skor + life kedua pemain ---- */
+:root.vs-on #mods-hud {
+  --bd: min(clamp(22px, calc(var(--gp-h) * 0.048), 36px), calc(var(--vs-cw) / 10));
+  left: calc(var(--vs-pw) + var(--vs-cw) / 2);
+}
+
+/* ---- petunjuk tombol di bawah lajur ---- */
+.vs-keys { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+
+.vs-keys i {
+  position: absolute; width: var(--gs, 56px); height: var(--gs, 56px); translate: -50% 0;
+  display: grid; place-items: center; box-sizing: border-box; padding: 6px;
+  border-radius: 14px; border: 3px solid var(--lc, #fff);
+  background: rgba(10, 5, 20, 0.78); box-shadow: 0 0 12px color-mix(in srgb, var(--lc, #fff) 55%, transparent);
+  opacity: 0; scale: 0.8; transition: opacity 0.35s ease, scale 0.35s cubic-bezier(0.34, 1.4, 0.5, 1);
+}
+
+.vs-keys.on i { opacity: 1; scale: 1; }
+
+.vs-keys.on i.down { scale: 0.88; background: color-mix(in srgb, var(--lc, #fff) 38%, rgba(10, 5, 20, 0.85)); transition-duration: 0.08s; }
+
+.vs-keys i .gp-g { height: 100%; width: auto; max-width: 100%; object-fit: contain; }
+
+/* ---- pemain gagal: lintasan diredupkan dan dibekukan ---- */
+.vs-fail {
+  position: absolute; inset: 0; z-index: 4; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  pointer-events: none; background: rgba(8, 4, 16, 0.55);
+  -webkit-backdrop-filter: grayscale(1) brightness(0.7); backdrop-filter: grayscale(1) brightness(0.7);
+}
+
+.vs-fail.show { display: flex; animation: vs-fail-in 520ms cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+
+.vs-fail b {
+  font: 900 clamp(34px, 8vh, 72px) / 1 var(--font-impact, sans-serif); letter-spacing: 0.06em; color: #ff5a52;
+  -webkit-text-stroke: max(3px, 0.08em) var(--gp-ink); paint-order: stroke fill;
+  text-shadow: 0 0.06em 0 var(--gp-ink), 0 0 0.5em rgba(255, 60, 60, 0.7); rotate: -4deg;
+}
+
+.vs-fail span { font: 700 clamp(12px, 2.4vh, 18px) / 1 'Fredoka', var(--font-game, sans-serif); letter-spacing: 0.3em; color: #fff; text-transform: uppercase; opacity: 0.85; }
+
+@keyframes vs-fail-in { from { opacity: 0; transform: scale(1.25); } to { opacity: 1; transform: none; } }
+
+/* ---- layar pause: dua angka tiap statistik ---- */
+.ps-stat-v .vs-pv { display: block; font-style: normal; font-size: 0.66em; line-height: 1.3; }
+.ps-stat-v .vs-pv.p1::before { content: 'P1  '; font-size: 0.8em; opacity: 0.8; }
+.ps-stat-v .vs-pv.p2::before { content: 'P2  '; font-size: 0.8em; opacity: 0.8; }
+.ps-stat-v .vs-pv.p1 { color: #ff6ba6; }
+.ps-stat-v .vs-pv.p2 { color: #4da8ff; }
+
+@media (prefers-reduced-motion: reduce) {
+  #vs-mid.show, .vs-fail.show { animation: none; }
+}

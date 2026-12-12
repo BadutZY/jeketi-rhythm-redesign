@@ -28,7 +28,7 @@ function updateBeat(now, dt) {
     v += Math.pow(1 - phase, 3) * 0.5;
   }
 
-  const strength = [0.4, 0.55, 0.7, 0.85, 1][getTier(combo)];
+  const strength = [0.4, 0.55, 0.7, 0.85, 1][getTier(vsAmbientCombo())];
   const o = Math.min(1, v * strength);
   if (Math.abs(o - lastBeatOpacity) > 0.02) {
     beatPulse.style.opacity = o.toFixed(2);
@@ -36,52 +36,20 @@ function updateBeat(now, dt) {
   }
 }
 
-function update(ts) {
-  if (mode === 'idle' || mode === 'gameover') {
-    loopRunning = false;
-    return;
-  }
-  requestAnimationFrame(update);
+// Pemain masih bermain? (lagu berjalan dan pemain ini belum gagal)
+function runLive() { return mode === 'playing' && !vsDead(); }
 
-  const dt = lastFrameT ? Math.min(ts - lastFrameT, 100) : 16.7;
-  lastFrameT = ts;
-
-  if (mode === 'countdown') { tickCountdown(); drawField(frozenTime, dt); if (songFx) songFxUpdate(dt); return; }
-  if (mode === 'starting' && introShow) {
-    if (introT0) {
-      const k = Math.min(1, Math.max(0, (performance.now() - introT0 - INTRO_NOTES_AT) / INTRO_NOTES_MS));
-      introNoteK = 1 - Math.pow(1 - k, 3);
-    }
-    if (introT0 && performance.now() - introT0 > INTRO_LANES_MS + INTRO_HUD_MS) { frameEma += (dt - frameEma) * 0.05; introFrames++; }
-    while (spawnIdx < queue.length && queue[spawnIdx].time - APPROACH_TIME - SPAWN_LEAD <= 0) {
-      const n = queue[spawnIdx++];
-      if (n.judged) continue;
-      n.el = acquireNoteEl(n);
-      active.push(n);
-    }
-    drawField(0, dt);
-    if (warmFxPending) { warmFxPending = false; warmFxDraw(); }
-    if (songFx) songFxUpdate(dt);
-    if (startArm) {
-      if (startArm.token !== playToken) startArm = null;
-      else if (music.currentTime > 0 || performance.now() - startArm.t0 > START_ARM_MAX_MS) { const go = startArm.go; startArm = null; go(true); }
-    }
-    return;
-  }
-  if (mode !== 'playing') return;
-
-  trackPerformance(dt);
-  if (DBG) dbgTick(dt);
-  const now = getSongTime();
-  if (lastPlayNow !== null && now < lastPlayNow - 300) resyncNotes(now);
-  lastPlayNow = now;
+// Satu putaran permainan untuk SATU pemain (di mode 2 pemain dipanggil sekali per pemain lewat vsEach).
+// Mengembalikan false bila lagu berakhir / gagal di tengah putaran (mode bukan 'playing' lagi).
+function updatePlayer(now, dt) {
+  if (vsDead()) { drawField(now, dt); return true; }
 
   while (spawnIdx < queue.length && queue[spawnIdx].time - APPROACH_TIME - SPAWN_LEAD <= now) {
     const n = queue[spawnIdx++];
     if (n.judged) continue;
     if (!RUN_MODS.auto && !n.holding && now - n.time > MAX_WINDOW) {
       registerMiss(n);
-      if (mode !== 'playing') return;
+      if (!runLive()) return mode === 'playing';
       continue;
     }
     n.el = acquireNoteEl(n);
@@ -99,8 +67,8 @@ function update(ts) {
 
     if (!n.holding && now - n.time > MAX_WINDOW) {
       registerMiss(n);
+      if (!runLive()) return mode === 'playing';
       active.splice(i, 1);
-      if (mode !== 'playing') return;
       continue;
     }
 
@@ -132,6 +100,55 @@ function update(ts) {
   }
 
   drawField(now, dt);
+  return true;
+}
+
+function update(ts) {
+  if (mode === 'idle' || mode === 'gameover') {
+    loopRunning = false;
+    return;
+  }
+  requestAnimationFrame(update);
+
+  const dt = lastFrameT ? Math.min(ts - lastFrameT, 100) : 16.7;
+  lastFrameT = ts;
+  if (VS.on) vsHintsTick();
+
+  if (mode === 'countdown') { tickCountdown(); vsEach(() => drawField(frozenTime, dt)); if (songFx) songFxUpdate(dt); return; }
+  if (mode === 'starting' && introShow) {
+    if (introT0) {
+      const k = Math.min(1, Math.max(0, (performance.now() - introT0 - INTRO_NOTES_AT) / INTRO_NOTES_MS));
+      introNoteK = 1 - Math.pow(1 - k, 3);
+    }
+    if (introT0 && performance.now() - introT0 > INTRO_LANES_MS + INTRO_HUD_MS) { frameEma += (dt - frameEma) * 0.05; introFrames++; }
+    vsEach(() => {
+      while (spawnIdx < queue.length && queue[spawnIdx].time - APPROACH_TIME - SPAWN_LEAD <= 0) {
+        const n = queue[spawnIdx++];
+        if (n.judged) continue;
+        n.el = acquireNoteEl(n);
+        active.push(n);
+      }
+      drawField(0, dt);
+    });
+    if (warmFxPending) { warmFxPending = false; vsEach(warmFxDraw); }
+    if (songFx) songFxUpdate(dt);
+    if (startArm) {
+      if (startArm.token !== playToken) startArm = null;
+      else if (music.currentTime > 0 || performance.now() - startArm.t0 > START_ARM_MAX_MS) { const go = startArm.go; startArm = null; go(true); }
+    }
+    return;
+  }
+  if (mode !== 'playing') return;
+
+  trackPerformance(dt);
+  if (DBG) dbgTick(dt);
+  const now = getSongTime();
+  if (lastPlayNow !== null && now < lastPlayNow - 300) vsEach(() => resyncNotes(now));
+  lastPlayNow = now;
+
+  let ok = true;
+  vsEach(() => { if (ok && !updatePlayer(now, dt)) ok = false; });
+  if (!ok || mode !== 'playing') return;
 
   accFx += dt; accBeat += dt;
   const ambT = songFx
@@ -141,7 +158,7 @@ function update(ts) {
   else if (accFx >= ambT) {
     const d = accFx; accFx = 0;
     if (songFx) songFxUpdate(d);
-    else petals.update(d, getTier(combo));
+    else petals.update(d, getTier(vsAmbientCombo()));
   } else if (accBeat >= ambT) {
     const d = accBeat; accBeat = 0;
     updateBeat(now, d);
@@ -150,7 +167,7 @@ function update(ts) {
 
 music.addEventListener('ended', () => {
   if (mode === 'playing') {
-    displayScore = score;
+    vsEach(() => { displayScore = score; });
     showResults();
   }
 });

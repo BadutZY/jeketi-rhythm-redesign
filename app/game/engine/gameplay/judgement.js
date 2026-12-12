@@ -67,7 +67,7 @@ function perfectStreakStep(name) {
 }
 
 const HFX_TAP = 0, HFX_HOLD_START = 1, HFX_HOLD_END = 2, HFX_EMPTY = 3, HFX_MAX = 48;
-const hfxPool = [];
+let hfxPool = [];
 for (let i = 0; i < HFX_MAX; i++) hfxPool.push({ k: 0, lane: 0, name: '', signed: 0, combo: 0, burst: false });
 let hfxN = 0;
 function queueHitFx(k, lane, name, signed, comboAt, burst) {
@@ -126,7 +126,7 @@ function flushHitFx() {
     spawnShockwave(lane, name, isP ? 1 + Math.min(tier, 2) : 1);
     spawnParticles(lane, name, isP ? 8 + tier * 2 : name === 'GREAT' ? 4 + Math.floor(tier / 2) : 3);
     spawnFlare(lane, name);
-    if (isP && window.Shop) Shop.pulse();
+    if (isP && window.Shop) Shop.pulse(vsSlot());
   }
   if (!scored) return;
   kick = Math.min(0.7, kick + kickAdd);

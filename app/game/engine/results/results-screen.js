@@ -287,6 +287,7 @@ const POINT_LOGO_HTML = '<img class="rl-pt-logo" src="' + POINT_LOGO_SRC + '" al
   'onerror="this.outerHTML=\'<span class=&quot;rl-pt-logo rl-pt-coin&quot;>P</span>\'">';
 
 function showResults() {
+  if (VS.on) { vsShowResults(); return; }
   let drop = null;
   if (treasureGot && window.Treasure && currentSong) {
     try { drop = Treasure.collect(currentSong); } catch (e) { drop = null; }

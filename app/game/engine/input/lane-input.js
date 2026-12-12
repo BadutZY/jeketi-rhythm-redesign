@@ -4,14 +4,17 @@
    Input permainan: sentuhan di lintasan dan keyboard (tekan / lepas lajur, pause).
    ========================================================================== */
 
-const pressedLanes = new Set();
+let pressedLanes = new Set();
 const activeTouches = new Map();
 
 function releaseAllInputs() {
-  autoUp.fill(0);
-  pressedLanes.clear();
+  vsEach(() => {
+    autoUp.fill(0);
+    pressedLanes.clear();
+    for (let i = 0; i < 4; i++) setLanePressed(i, false);
+  });
   activeTouches.clear();
-  for (let i = 0; i < 4; i++) setLanePressed(i, false);
+  if (VS.on) VS.padDown.forEach((c) => c.fill(0));
 }
 
 function findLaneFromPoint(x, y) {
@@ -106,6 +109,8 @@ document.addEventListener('keydown', (e) => {
     if (e.code === 'ArrowLeft') { e.preventDefault(); stepCarousel(-1); return; }
   }
 
+  if (VS.on) { vsKeyDown(e); return; }   // mode 2 pemain: tiap pemain punya tombol sendiri
+
   const lane = KEY_TO_LANE[e.code];
   if (lane !== undefined && (mode === 'playing' || mode === 'countdown')) {
     e.preventDefault();
@@ -115,6 +120,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 document.addEventListener('keyup', (e) => {
+  if (VS.on) { vsKeyUp(e); return; }
   const lane = KEY_TO_LANE[e.code];
   if (lane !== undefined) {
     laneUp(lane);

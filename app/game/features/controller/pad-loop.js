@@ -24,7 +24,8 @@
   kit.padRebind = -1;
   kit.layerSig = '';
 
-  function onRelease(btn) {
+  function onRelease(btn, gi) {
+    if (window.Versus && Versus.on()) { Versus.padDown(gi, btn, false); return; }
     var ls = lanesOf(btn);
     for (var i = 0; i < ls.length; i++) {
       var l = ls[i];
@@ -35,6 +36,7 @@
     }
   }
   function releaseAllPad() {
+    if (window.Versus) Versus.releasePads();
     for (var l = 0; l < 4; l++) {
       if (padLaneDown[l] > 0) { padLaneDown[l] = 0; try { laneUp(l); } catch (e) { /* abaikan */ } }
     }
@@ -112,8 +114,8 @@
         if (st.cur[b]) {
           if (kit.activeIdx !== gi || kit.padType !== typeOfPad(gp)) { kit.activeIdx = gi; kit.padType = typeOfPad(gp); kit.lastPadName = niceName(gp); kit.layerSig = ''; }
           if (kit.device !== 'pad') setDevice('pad');
-          onPress(b);
-        } else onRelease(b);
+          onPress(b, gi);
+        } else onRelease(b, gi);
       }
       if (gi === kit.activeIdx || kit.activeIdx < 0) repeatNav(now, layer(), st);
     }

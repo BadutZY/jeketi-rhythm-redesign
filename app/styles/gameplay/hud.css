@@ -5,7 +5,7 @@
    dan bar nyawa.
    ========================================================================== */
 
-#score {
+:is(#score, [data-vs="score"]) {
   position: fixed;
   top: max(20px, calc(env(safe-area-inset-top, 0px) + 12px));
   right: max(28px, calc(env(safe-area-inset-right, 0px) + 16px));
@@ -29,13 +29,13 @@
   50%      { transform: scale(1.04); }
 }
 
-body[data-tier="1"] #score { color: var(--sakura); text-shadow: 0 0 6px var(--sakura); }
+body[data-tier="1"] :is(#score, [data-vs="score"]) { color: var(--sakura); text-shadow: 0 0 6px var(--sakura); }
 
-body[data-tier="2"] #score { color: var(--sky); text-shadow: 0 0 6px var(--sky); animation-duration: 1s; }
+body[data-tier="2"] :is(#score, [data-vs="score"]) { color: var(--sky); text-shadow: 0 0 6px var(--sky); animation-duration: 1s; }
 
-body[data-tier="3"] #score { color: var(--gold); text-shadow: 0 0 6px var(--gold); animation-duration: 0.7s; }
+body[data-tier="3"] :is(#score, [data-vs="score"]) { color: var(--gold); text-shadow: 0 0 6px var(--gold); animation-duration: 0.7s; }
 
-body[data-tier="4"] #score {
+body[data-tier="4"] :is(#score, [data-vs="score"]) {
   animation: score-pulse 0.5s ease-in-out infinite, score-rainbow 2s linear infinite;
 }
 
@@ -46,7 +46,7 @@ body[data-tier="4"] #score {
   100% { color: var(--sakura); text-shadow: 0 0 6px var(--sakura); }
 }
 
-#combo {
+:is(#combo, [data-vs="combo"]) {
   position: fixed;
   top: 63%;
   left: 50%;
@@ -68,7 +68,7 @@ body[data-tier="4"] #score {
   transition: color 0.2s, font-size 0.3s, text-shadow 0.2s;
 }
 
-#combo:empty { display: none; }
+:is(#combo, [data-vs="combo"]):empty { display: none; }
 
 @keyframes combo-pulse-1 {
   0%, 100% { transform: translateX(-50%) scale(1)    rotate(0deg); }
@@ -77,9 +77,9 @@ body[data-tier="4"] #score {
   75%      { transform: translateX(-50%) scale(1.04) rotate(-0.6deg); }
 }
 
-#combo.tier-1 { color: var(--sakura); font-size: 32px; text-shadow: 0 0 8px var(--sakura); animation: combo-pulse-1 1.2s ease-in-out infinite; }
+:is(#combo, [data-vs="combo"]).tier-1 { color: var(--sakura); font-size: 32px; text-shadow: 0 0 8px var(--sakura); animation: combo-pulse-1 1.2s ease-in-out infinite; }
 
-#combo.tier-2 { color: var(--sky); font-size: 34px; text-shadow: 0 0 8px var(--sky); animation: combo-pulse-2 0.9s ease-in-out infinite; }
+:is(#combo, [data-vs="combo"]).tier-2 { color: var(--sky); font-size: 34px; text-shadow: 0 0 8px var(--sky); animation: combo-pulse-2 0.9s ease-in-out infinite; }
 
 @keyframes combo-pulse-2 {
   0%, 100% { transform: translateX(-50%) scale(1)    rotate(0deg); }
@@ -88,7 +88,7 @@ body[data-tier="4"] #score {
   75%      { transform: translateX(-50%) scale(1.05) rotate(-1deg); }
 }
 
-#combo.tier-3 { color: var(--gold); font-size: 36px; text-shadow: 0 0 8px var(--gold); animation: combo-pulse-3 0.65s ease-in-out infinite; }
+:is(#combo, [data-vs="combo"]).tier-3 { color: var(--gold); font-size: 36px; text-shadow: 0 0 8px var(--gold); animation: combo-pulse-3 0.65s ease-in-out infinite; }
 
 @keyframes combo-pulse-3 {
   0%, 100% { transform: translateX(-50%) scale(1)    rotate(0deg); }
@@ -98,7 +98,7 @@ body[data-tier="4"] #score {
   80%      { transform: translateX(-50%) scale(1.13) rotate(1.5deg); }
 }
 
-#combo.tier-4 {
+:is(#combo, [data-vs="combo"]).tier-4 {
   font-size: 42px;
   animation: combo-pulse-4 0.45s ease-in-out infinite, combo-rainbow 2s linear infinite;
 }
@@ -120,7 +120,7 @@ body[data-tier="4"] #score {
   100% { color: var(--sakura); text-shadow: 0 0 8px var(--sakura); }
 }
 
-#combo.milestone { animation: combo-milestone 0.4s ease-out; }
+:is(#combo, [data-vs="combo"]).milestone { animation: combo-milestone 0.4s ease-out; }
 
 @keyframes combo-milestone {
   0%   { transform: translateX(-50%) scale(1); }
@@ -128,7 +128,7 @@ body[data-tier="4"] #score {
   100% { transform: translateX(-50%) scale(1); }
 }
 
-#combo.broke {
+:is(#combo, [data-vs="combo"]).broke {
   color: #e53935 !important;
   text-shadow: 0 0 8px #e53935 !important;
   animation: combo-broke 0.5s ease-out forwards !important;
@@ -141,7 +141,7 @@ body[data-tier="4"] #score {
   100% { transform: translateX(-50%) scale(1.6);  opacity: 0; }
 }
 
-#judgement {
+:is(#judgement, [data-vs="judgement"]) {
   position: fixed;
   top: 54%;
   left: 50%;
@@ -159,7 +159,7 @@ body[data-tier="4"] #score {
     0 0 10px currentColor;
 }
 
-#judgement.pop { animation: judgement-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+:is(#judgement, [data-vs="judgement"]).pop { animation: judgement-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
 
 @keyframes judgement-pop {
   0%   { transform: translateX(-50%) scale(0.4) rotate(-4deg); opacity: 0; }
@@ -169,62 +169,62 @@ body[data-tier="4"] #score {
 }
 
 @media (max-width: 768px) {
-  #score { font-size: 16px; padding: 4px 14px; }
-  #combo { font-size: 26px; letter-spacing: 1px; }
-  #combo.tier-1 { font-size: 26px; }
-  #combo.tier-2 { font-size: 28px; }
-  #combo.tier-3 { font-size: 30px; }
-  #combo.tier-4 { font-size: 34px; }
-  #judgement { font-size: 42px; letter-spacing: 2px; }
+  :is(#score, [data-vs="score"]) { font-size: 16px; padding: 4px 14px; }
+  :is(#combo, [data-vs="combo"]) { font-size: 26px; letter-spacing: 1px; }
+  :is(#combo, [data-vs="combo"]).tier-1 { font-size: 26px; }
+  :is(#combo, [data-vs="combo"]).tier-2 { font-size: 28px; }
+  :is(#combo, [data-vs="combo"]).tier-3 { font-size: 30px; }
+  :is(#combo, [data-vs="combo"]).tier-4 { font-size: 34px; }
+  :is(#judgement, [data-vs="judgement"]) { font-size: 42px; letter-spacing: 2px; }
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
-  #score {
+  :is(#score, [data-vs="score"]) {
     font-size: 16px;
     padding: 4px 10px;
     top: max(8px, calc(env(safe-area-inset-top, 0px) + 4px));
     right: max(12px, calc(env(safe-area-inset-right, 0px) + 8px));
   }
-  #combo { font-size: 26px; top: 46%; }
-  #combo.tier-1 { font-size: 26px; }
-  #combo.tier-2 { font-size: 28px; }
-  #combo.tier-3 { font-size: 32px; }
-  #combo.tier-4 { font-size: 36px; }
-  #judgement { font-size: 40px; top: 30%; }
+  :is(#combo, [data-vs="combo"]) { font-size: 26px; top: 46%; }
+  :is(#combo, [data-vs="combo"]).tier-1 { font-size: 26px; }
+  :is(#combo, [data-vs="combo"]).tier-2 { font-size: 28px; }
+  :is(#combo, [data-vs="combo"]).tier-3 { font-size: 32px; }
+  :is(#combo, [data-vs="combo"]).tier-4 { font-size: 36px; }
+  :is(#judgement, [data-vs="judgement"]) { font-size: 40px; top: 30%; }
 }
 
-#combo { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+:is(#combo, [data-vs="combo"]) { display: flex; flex-direction: column; align-items: center; line-height: 1; }
 
-#combo.off { display: none; }
+:is(#combo, [data-vs="combo"]).off { display: none; }
 
-#combo .combo-num { font-size: 1em; }
+:is(#combo, [data-vs="combo"]) .combo-num { font-size: 1em; }
 
-#combo .combo-label { font-size: 0.42em; letter-spacing: 4px; opacity: 0.85; margin-top: 2px; }
+:is(#combo, [data-vs="combo"]) .combo-label { font-size: 0.42em; letter-spacing: 4px; opacity: 0.85; margin-top: 2px; }
 
-#timing {
+:is(#timing, [data-vs="timing"]) {
   position: fixed; top: 48%; left: 50%; transform: translateX(-50%);
   font-family: var(--font-game); font-weight: 800; font-size: 20px; letter-spacing: 3px;
   opacity: 0; pointer-events: none; z-index: 100;
   text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.7);
 }
 
-#tier-banner {
+:is(#tier-banner, [data-vs="banner"]) {
   position: fixed; top: 24%; left: 50%; transform: translateX(-50%);
   text-align: center; opacity: 0; pointer-events: none; z-index: 110; white-space: nowrap;
   font-family: var(--font-impact);
 }
 
-#tier-banner .tb-title { font-weight: 900; font-size: clamp(30px, 8vh, 52px); letter-spacing: 3px; text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.75), 0 0 14px currentColor; }
+:is(#tier-banner, [data-vs="banner"]) .tb-title { font-weight: 900; font-size: clamp(30px, 8vh, 52px); letter-spacing: 3px; text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.75), 0 0 14px currentColor; }
 
-#tier-banner .tb-sub { font-weight: 800; font-size: clamp(14px, 3.4vh, 20px); letter-spacing: 4px; color: #fff; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.7); }
+:is(#tier-banner, [data-vs="banner"]) .tb-sub { font-weight: 800; font-size: clamp(14px, 3.4vh, 20px); letter-spacing: 4px; color: #fff; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.7); }
 
-#tier-banner.t1 { color: var(--sakura); }
+:is(#tier-banner, [data-vs="banner"]).t1 { color: var(--sakura); }
 
-#tier-banner.t2 { color: var(--sky); }
+:is(#tier-banner, [data-vs="banner"]).t2 { color: var(--sky); }
 
-#tier-banner.t3 { color: var(--gold); }
+:is(#tier-banner, [data-vs="banner"]).t3 { color: var(--gold); }
 
-#tier-banner.t4 { color: #d65bff; }
+:is(#tier-banner, [data-vs="banner"]).t4 { color: #d65bff; }
 
 #countdown {
   display: none; position: fixed; top: 42%; left: 50%; margin: 0;
@@ -237,30 +237,30 @@ body[data-tier="4"] #score {
 
 #countdown.show { display: block; }
 
-.life, #life {
+.life, :is(#life, [data-vs="life"]) {
   display: none; position: fixed; top: max(14px, calc(env(safe-area-inset-top, 0px) + 10px)); left: 50%;
   transform: translateX(-50%); width: min(300px, 36vw); height: 12px; z-index: 100;
   background: rgba(0, 0, 0, 0.5); border: 2px solid var(--paper); border-radius: 999px; overflow: hidden;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); pointer-events: none;
 }
 
-#life.show { display: block; }
+:is(#life, [data-vs="life"]).show { display: block; }
 
-#life-fill {
+:is(#life-fill, [data-vs="lifefill"]) {
   width: 100%; height: 100%; transform-origin: left center;
   background: linear-gradient(90deg, var(--mint), var(--yellow));
   transition: transform 0.2s ease-out, background 0.3s;
 }
 
-#life.low #life-fill { background: linear-gradient(90deg, var(--red), #ff7a6b); animation: life-low 0.6s ease-in-out infinite; }
+:is(#life, [data-vs="life"]).low :is(#life-fill, [data-vs="lifefill"]) { background: linear-gradient(90deg, var(--red), #ff7a6b); animation: life-low 0.6s ease-in-out infinite; }
 
 @keyframes life-low { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
 
 @media (max-height: 500px) {
-  #life { top: 8px; height: 9px; }
+  :is(#life, [data-vs="life"]) { top: 8px; height: 9px; }
 }
 
-#life {
+:is(#life, [data-vs="life"]) {
   left: auto; transform: none;
   right: max(28px, calc(env(safe-area-inset-right, 0px) + 16px));
   top: max(64px, calc(env(safe-area-inset-top, 0px) + 56px));
@@ -268,18 +268,18 @@ body[data-tier="4"] #score {
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
-  #life {
+  :is(#life, [data-vs="life"]) {
     right: max(12px, calc(env(safe-area-inset-right, 0px) + 8px));
     top: max(42px, calc(env(safe-area-inset-top, 0px) + 38px));
     width: min(150px, 24vw); height: 9px;
   }
 }
 
-#score { animation: none !important; }
+:is(#score, [data-vs="score"]) { animation: none !important; }
 
-#judgement, #combo, #timing, #tier-banner { left: 50%; margin: 0; }
+:is(#judgement, [data-vs="judgement"]), :is(#combo, [data-vs="combo"]), :is(#timing, [data-vs="timing"]), :is(#tier-banner, [data-vs="banner"]) { left: 50%; margin: 0; }
 
-#judgement {
+:is(#judgement, [data-vs="judgement"]) {
   top: 34%;
   font-size: clamp(18px, 6.4vh, 40px);
   letter-spacing: 2px;
@@ -288,10 +288,10 @@ body[data-tier="4"] #score {
   white-space: nowrap;
 }
 
-#judgement.pop { animation: none; }
+:is(#judgement, [data-vs="judgement"]).pop { animation: none; }
 
-#combo,
-#combo.tier-1, #combo.tier-2, #combo.tier-3, #combo.tier-4 {
+:is(#combo, [data-vs="combo"]),
+:is(#combo, [data-vs="combo"]).tier-1, :is(#combo, [data-vs="combo"]).tier-2, :is(#combo, [data-vs="combo"]).tier-3, :is(#combo, [data-vs="combo"]).tier-4 {
   top: 43%;
   font-size: clamp(24px, 9vh, 52px);
   letter-spacing: 1px;
@@ -302,17 +302,17 @@ body[data-tier="4"] #score {
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), 0 0 6px currentColor;
 }
 
-#combo.tier-1 { color: var(--sakura); }
+:is(#combo, [data-vs="combo"]).tier-1 { color: var(--sakura); }
 
-#combo.tier-2 { color: var(--sky); }
+:is(#combo, [data-vs="combo"]).tier-2 { color: var(--sky); }
 
-#combo.tier-3 { color: var(--gold); }
+:is(#combo, [data-vs="combo"]).tier-3 { color: var(--gold); }
 
-#combo.tier-4 { color: #d65bff; }
+:is(#combo, [data-vs="combo"]).tier-4 { color: #d65bff; }
 
-#combo .combo-label { font-size: 0.3em; letter-spacing: 3px; margin-top: 3px; opacity: 0.8; }
+:is(#combo, [data-vs="combo"]) .combo-label { font-size: 0.3em; letter-spacing: 3px; margin-top: 3px; opacity: 0.8; }
 
-#combo.milestone { animation: combo-milestone 0.25s ease-out !important; }
+:is(#combo, [data-vs="combo"]).milestone { animation: combo-milestone 0.25s ease-out !important; }
 
 @keyframes combo-milestone {
   0%   { transform: translateX(-50%) scale(1); }
@@ -320,20 +320,20 @@ body[data-tier="4"] #score {
   100% { transform: translateX(-50%) scale(1); }
 }
 
-#combo.broke { animation: combo-broke 0.4s ease-out forwards !important; }
+:is(#combo, [data-vs="combo"]).broke { animation: combo-broke 0.4s ease-out forwards !important; }
 
 @keyframes combo-broke {
   0%   { transform: translateX(-50%); opacity: 0.92; }
   100% { transform: translateX(-50%); opacity: 0; }
 }
 
-#timing { top: 57%; font-size: clamp(11px, 3.4vh, 16px); letter-spacing: 2px; }
+:is(#timing, [data-vs="timing"]) { top: 57%; font-size: clamp(11px, 3.4vh, 16px); letter-spacing: 2px; }
 
-#tier-banner { top: 63%; }
+:is(#tier-banner, [data-vs="banner"]) { top: 63%; }
 
-#tier-banner .tb-title { font-size: clamp(16px, 4.6vh, 26px); letter-spacing: 2px; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6), 0 0 8px currentColor; }
+:is(#tier-banner, [data-vs="banner"]) .tb-title { font-size: clamp(16px, 4.6vh, 26px); letter-spacing: 2px; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6), 0 0 8px currentColor; }
 
-#tier-banner .tb-sub { font-size: clamp(10px, 2.6vh, 14px); letter-spacing: 3px; }
+:is(#tier-banner, [data-vs="banner"]) .tb-sub { font-size: clamp(10px, 2.6vh, 14px); letter-spacing: 3px; }
 
 /* =====================================================================
    GAMEPLAY HUD  (tampilan saja - tidak ada logika game yang diubah)
@@ -407,7 +407,7 @@ body[data-tier="4"] #score {
 /* ---------------------------------------------------------------------
    SKOR  (kolom kanan, tepat di bawah kotak combo)
    --------------------------------------------------------------------- */
-#score {
+:is(#score, [data-vs="score"]) {
   top: var(--gp-score-y);
   left: calc(var(--gp-rx) - var(--gp-cw) / 2);   /* tanpa transform, jadi animasi 'pop' skor tetap jalan */
   right: auto;
@@ -441,7 +441,7 @@ body[data-tier="4"] #score {
 /* ---------------------------------------------------------------------
    LIFE BAR  (tepat di bawah skor, selebar kotak combo)
    --------------------------------------------------------------------- */
-#life {
+:is(#life, [data-vs="life"]) {
   top: var(--gp-life-y);
   left: calc(var(--gp-rx) - var(--gp-cw) / 2);
   right: auto;
@@ -456,7 +456,7 @@ body[data-tier="4"] #score {
   box-shadow: 0 0 0 3px var(--gp-ring), 0 3px 0 3px var(--gp-ink), 0 0 12px rgba(60, 181, 74, 0.25);
 }
 
-#life::after {                       /* garis pemisah segmen */
+:is(#life, [data-vs="life"])::after {                       /* garis pemisah segmen */
   content: '';
   position: absolute;
   inset: 0;
@@ -465,16 +465,16 @@ body[data-tier="4"] #score {
     transparent 0 calc(20% - 2px), rgba(0, 0, 0, 0.5) calc(20% - 2px) 20%);
 }
 
-#life-fill {
+:is(#life-fill, [data-vs="lifefill"]) {
   box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.35);
   /* isi life bar menyusut/mengisi dengan halus, tanpa loncat */
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease;
   will-change: transform;
 }
 
-#life { transition: box-shadow 0.3s ease; }
+:is(#life, [data-vs="life"]) { transition: box-shadow 0.3s ease; }
 
-#life.low {
+:is(#life, [data-vs="life"]).low {
   box-shadow: 0 0 0 3px var(--gp-ring), 0 3px 0 3px var(--gp-ink), 0 0 16px rgba(255, 60, 60, 0.55);
 }
 
@@ -484,14 +484,14 @@ body[data-tier="4"] #score {
      banner tier        : gutter kiri
      combo plate        : kolom kanan, dekat lintasan
    --------------------------------------------------------------------- */
-#judgement, #timing, #tier-banner, #combo { margin: 0; }
+:is(#judgement, [data-vs="judgement"]), :is(#timing, [data-vs="timing"]), :is(#tier-banner, [data-vs="banner"]), :is(#combo, [data-vs="combo"]) { margin: 0; }
 
-#judgement, #timing, #tier-banner { left: 50%; }
+:is(#judgement, [data-vs="judgement"]), :is(#timing, [data-vs="timing"]), :is(#tier-banner, [data-vs="banner"]) { left: 50%; }
 
-#combo { left: var(--gp-rx); }
+:is(#combo, [data-vs="combo"]) { left: var(--gp-rx); }
 
 /* ---- JUDGEMENT: PERFECT / GREAT / GOOD / BAD / MISS (posisi TETAP) ---- */
-#judgement {
+:is(#judgement, [data-vs="judgement"]) {
   top: var(--gp-judge-y);
   width: min(70vw, 360px);
   text-align: center;
@@ -507,7 +507,7 @@ body[data-tier="4"] #score {
 }
 
 /* ---- TIMING: EARLY / LATE (tepat di bawah judgement) ---- */
-#timing {
+:is(#timing, [data-vs="timing"]) {
   top: var(--gp-timing-y);
   width: min(70vw, 360px);
   text-align: center;
@@ -522,14 +522,14 @@ body[data-tier="4"] #score {
 }
 
 /* ---- TIER BANNER: COOL! / SUPER! / MANTAP! / ANJIR! (tengah, di bawah judgement + timing) ---- */
-#tier-banner {
+:is(#tier-banner, [data-vs="banner"]) {
   top: var(--gp-banner-y);
   width: min(70vw, 360px);
   text-align: center;
   rotate: -4deg;
 }
 
-#tier-banner .tb-title {
+:is(#tier-banner, [data-vs="banner"]) .tb-title {
   font-size: clamp(20px, calc(var(--gp-h) * 0.05), 36px);
   font-weight: 900;
   letter-spacing: 0.05em;
@@ -539,7 +539,7 @@ body[data-tier="4"] #score {
   text-shadow: 0 0.09em 0 var(--gp-ink), 0 0 0.6em currentColor;
 }
 
-#tier-banner .tb-sub {
+:is(#tier-banner, [data-vs="banner"]) .tb-sub {
   display: inline-block;
   margin-top: 0.5em;
   padding: 0.28em 0.9em;
@@ -555,15 +555,15 @@ body[data-tier="4"] #score {
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
 }
 
-#tier-banner .tb-sub:empty { display: none; }
+:is(#tier-banner, [data-vs="banner"]) .tb-sub:empty { display: none; }
 
 /* ---------------------------------------------------------------------
    COMBO PLATE + METERAN TIER
    Variabel --m1..--m4 (isi meteran tiap tahap), data-next, dan data-nt
    diisi oleh ComboMeter.tsx (hanya MEMBACA angka combo, tidak mengubah game).
    --------------------------------------------------------------------- */
-#combo,
-#combo.tier-1, #combo.tier-2, #combo.tier-3, #combo.tier-4 {
+:is(#combo, [data-vs="combo"]),
+:is(#combo, [data-vs="combo"]).tier-1, :is(#combo, [data-vs="combo"]).tier-2, :is(#combo, [data-vs="combo"]).tier-3, :is(#combo, [data-vs="combo"]).tier-4 {
   --cc: var(--sakura);
   --mt: rgba(255, 255, 255, 0.14);
 
@@ -594,16 +594,16 @@ body[data-tier="4"] #score {
   transition: box-shadow 0.25s, color 0.25s;
 }
 
-#combo.tier-1 { --cc: var(--sakura); }
+:is(#combo, [data-vs="combo"]).tier-1 { --cc: var(--sakura); }
 
-#combo.tier-2 { --cc: var(--sky); }
+:is(#combo, [data-vs="combo"]).tier-2 { --cc: var(--sky); }
 
-#combo.tier-3 { --cc: var(--gold); }
+:is(#combo, [data-vs="combo"]).tier-3 { --cc: var(--gold); }
 
-#combo.tier-4 { --cc: #d65bff; }
+:is(#combo, [data-vs="combo"]).tier-4 { --cc: #d65bff; }
 
 /* label "COMBO" = selotip kertas di atas plate */
-#combo .combo-label {
+:is(#combo, [data-vs="combo"]) .combo-label {
   order: -1;
   margin: -1.05em 0 0.3em;
   padding: 0.3em 1em 0.3em 1.2em;
@@ -623,7 +623,7 @@ body[data-tier="4"] #score {
 }
 
 /* angka combo */
-#combo .combo-num {
+:is(#combo, [data-vs="combo"]) .combo-num {
   position: relative;
   display: block;
   min-width: 100%;
@@ -639,7 +639,7 @@ body[data-tier="4"] #score {
   font-variant-numeric: tabular-nums;
 }
 
-#combo.tier-4 .combo-num { animation: gp-glow 1.1s ease-in-out infinite; }
+:is(#combo, [data-vs="combo"]).tier-4 .combo-num { animation: gp-glow 1.1s ease-in-out infinite; }
 
 @keyframes gp-glow {
   0%, 100% { text-shadow: 0 0.06em 0 var(--gp-ink), 0 0 0.25em color-mix(in srgb, var(--cc) 50%, transparent); }
@@ -649,7 +649,7 @@ body[data-tier="4"] #score {
 /* METERAN: 4 segmen = 4 tahap (48 / 100 / 200 / 480).
    Warna tiap segmen = warna tier yang akan dicapai, jadi kelihatan
    sebentar lagi combo akan berubah jadi warna apa. */
-#combo::after {
+:is(#combo, [data-vs="combo"])::after {
   content: '';
   order: 5;
   display: block;
@@ -666,7 +666,7 @@ body[data-tier="4"] #score {
 }
 
 /* teks: tahap berikutnya */
-#combo::before {
+:is(#combo, [data-vs="combo"])::before {
   content: attr(data-next);
   order: 6;
   margin-top: 0.55em;
@@ -681,16 +681,16 @@ body[data-tier="4"] #score {
   paint-order: stroke fill;
 }
 
-#combo[data-nt="1"] { --nc: var(--sakura); }
+:is(#combo, [data-vs="combo"])[data-nt="1"] { --nc: var(--sakura); }
 
-#combo[data-nt="2"] { --nc: var(--sky); }
+:is(#combo, [data-vs="combo"])[data-nt="2"] { --nc: var(--sky); }
 
-#combo[data-nt="3"] { --nc: var(--gold); }
+:is(#combo, [data-vs="combo"])[data-nt="3"] { --nc: var(--gold); }
 
-#combo[data-nt="4"], #combo[data-nt="max"] { --nc: #d65bff; }
+:is(#combo, [data-vs="combo"])[data-nt="4"], :is(#combo, [data-vs="combo"])[data-nt="max"] { --nc: #d65bff; }
 
 /* ---- KOTAK KOSONG: tampil selama game berjalan sebelum combo mulai (< 10) ---- */
-body:has(#pause-btn.show) #combo.off {
+body:has(#pause-btn.show) :is(#combo, [data-vs="combo"]).off {
   display: flex;
   --cc: #9a8fb0;
   opacity: 0.7;
@@ -700,15 +700,15 @@ body:has(#pause-btn.show) #combo.off {
   animation: none;
 }
 
-#combo.off .combo-label { opacity: 0.75; }
+:is(#combo, [data-vs="combo"]).off .combo-label { opacity: 0.75; }
 
-#combo.off .combo-num {
+:is(#combo, [data-vs="combo"]).off .combo-num {
   color: transparent;
   -webkit-text-stroke: 0;
   text-shadow: none;
 }
 
-#combo.off .combo-num::before {          /* menimpa angka lama yang masih tersisa */
+:is(#combo, [data-vs="combo"]).off .combo-num::before {          /* menimpa angka lama yang masih tersisa */
   content: '—';
   position: absolute;
   inset: 0;
@@ -722,13 +722,13 @@ body:has(#pause-btn.show) #combo.off {
 /* combo putus: sekarang saat MISS kotak langsung dikosongkan (class 'off'),
    class 'broke' tidak dipakai lagi. Aturan di bawah hanya pengaman supaya
    kotak tidak pernah memudar sampai hilang. */
-#combo.broke { --cc: #ff5a52; opacity: 1; animation: none !important; }
+:is(#combo, [data-vs="combo"]).broke { --cc: #ff5a52; opacity: 1; animation: none !important; }
 
-#combo.broke .combo-num { animation: gp-break 0.4s ease-out both; }
+:is(#combo, [data-vs="combo"]).broke .combo-num { animation: gp-break 0.4s ease-out both; }
 
-#combo.broke .combo-label { font-size: 0; padding: 0.3em 0.9em; }
+:is(#combo, [data-vs="combo"]).broke .combo-label { font-size: 0; padding: 0.3em 0.9em; }
 
-#combo.broke .combo-label::after {
+:is(#combo, [data-vs="combo"]).broke .combo-label::after {
   content: 'COMBO BREAK';
   font-size: clamp(9px, calc(var(--gp-h) * 0.021), 14px);
   letter-spacing: 0.2em;
@@ -764,12 +764,12 @@ body:has(#pause-btn.show) #combo.off {
     --gp-life-h: 10px;
     --gp-track-gap: 14px;
   }
-  #score, #life { border-width: 2px; }
-  #combo { border-width: 2px; border-radius: 16px; }
-  #combo::after { height: 8px; }
+  :is(#score, [data-vs="score"]), :is(#life, [data-vs="life"]) { border-width: 2px; }
+  :is(#combo, [data-vs="combo"]) { border-width: 2px; border-radius: 16px; }
+  :is(#combo, [data-vs="combo"])::after { height: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #combo.tier-4 .combo-num { animation: none; }
-  #combo.broke .combo-num { animation: none; }
+  :is(#combo, [data-vs="combo"]).tier-4 .combo-num { animation: none; }
+  :is(#combo, [data-vs="combo"]).broke .combo-num { animation: none; }
 }

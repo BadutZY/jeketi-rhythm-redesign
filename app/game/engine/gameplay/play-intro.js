@@ -29,8 +29,9 @@ function runIntro(token, done) {
 
   if (playfieldEl.animate) {
     const slide = reduceMotion ? [] : [{ transform: 'translateY(36px)' }, { transform: 'translateY(0)' }];
-    playfieldEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease-out' });
-    if (slide.length) for (const cv of [fieldBgCv, fieldCv]) cv.animate(slide, { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    const panes = VS.on ? [playfieldEl, VS.pane2] : [playfieldEl];
+    panes.forEach((pf) => pf.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease-out' }));
+    if (slide.length) for (const cv of fieldCanvases()) cv.animate(slide, { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)' });
   }
 
   setTimeout(() => {

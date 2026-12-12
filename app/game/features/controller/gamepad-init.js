@@ -25,7 +25,7 @@
       var now = performance.now();
       if (now - lastRumble < 70) return;
       lastRumble = now;
-      var gp = activePad();
+      var gp = (window.Versus && Versus.padFor && Versus.padFor()) || activePad();   // 2 pemain: getar controller pemain yang bersangkutan
       var act = gp && (gp.vibrationActuator || (gp.hapticActuators && gp.hapticActuators[0]));
       if (!act || !act.playEffect) return;
       var d = Array.isArray(ms) ? ms.reduce(function (a, b) { return a + (+b || 0); }, 0) : (+ms || 30);

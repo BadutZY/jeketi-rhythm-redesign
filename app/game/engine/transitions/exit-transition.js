@@ -14,6 +14,10 @@
      4. tirai turun melewati layar, COVER terbang & mendarat tepat di kartu lagu
         yang tadi dimainkan (posisinya dibaca langsung tiap frame -> selalu pas)
      5. header menu turun masuk, kartu-kartu lagu naik berurutan dari kartu terpilih
+   Kartu lagu tujuan diperlakukan sama seperti saat modal PLAY dibuka: sejak menu muncul
+   di belakang tirai, cover di kartu KOSONG dan semua labelnya (tombol play, stamp rating,
+   treasure, daily, durasi) tersembunyi. Setelah cover terbang mendarat, cover asli
+   langsung menggantikan klon (tanpa tumpang tindih), lalu label muncul satu per satu.
    Semua pakai Web Animations API / rAF; reduced-motion -> crossfade sederhana.
    ========================================================================== */
 const EX_N = 6;
@@ -39,8 +43,40 @@ const exCover = exitFx.querySelector('.ex-cover');
 const exTitle = exitFx.querySelector('.ex-title');
 const exTitleTxt = exitFx.querySelector('.ex-title b');
 const exPanelEls = Array.from(exitFx.querySelectorAll('.ex-panels i'));
-const exAnims = [], exCoverAnims = [], exCardAnims = [], exInAnims = [];
-let exitBusy = false, exToken = 0, exHiddenCover = null;
+const exAnims = [], exCoverAnims = [], exCardAnims = [], exInAnims = [], exLblOut = [], exLblIn = [];
+let exitBusy = false, exToken = 0, exHiddenCover = null, exHeldCard = null;
+
+/* Label kartu lagu (sama dengan CP_LBL_SEL di confirm-play.js) + badge durasi. */
+const EX_LBL_SEL = '.daily-badge, .song-treasure, .song-stamp, .song-best, .card-play-btn, .song-duration';
+const exLabelEls = (card) => (card ? Array.prototype.slice.call(card.querySelectorAll(EX_LBL_SEL)) : []);
+// Kartu tujuan: cover dikosongkan + label disembunyikan (sudah tak terlihat sebelum cover mendarat).
+function exRelease() {
+  mdlCancel(exLblOut);
+  if (exHiddenCover) { exHiddenCover.classList.remove('cp-src-empty'); exHiddenCover = null; }
+  exHeldCard = null;
+}
+function exHoldCard(card) {
+  if (!card) { exRelease(); return; }
+  if (exHeldCard === card && exHiddenCover) return;
+  exRelease();
+  const cv = card.querySelector('.song-cover');
+  if (cv) { cv.classList.add('cp-src-empty'); exHiddenCover = cv; }
+  exHeldCard = card;
+  exLabelEls(card).forEach((el) => mdlAnimate(exLblOut, el, [
+    { opacity: 0, scale: '.55', translate: '0px 8px' },
+    { opacity: 0, scale: '.55', translate: '0px 8px' },
+  ], { duration: 1, fill: 'forwards' }));
+}
+// Label muncul satu per satu setelah cover mendarat (jeda sama dengan cpLabelsShow di modal PLAY).
+function exLabelsShow(card) {
+  const els = exLabelEls(card);
+  mdlCancel(exLblOut);
+  if (mdlReduced()) return;
+  els.forEach((el, i) => mdlAnimate(exLblIn, el, [
+    { opacity: 0, scale: '.5', translate: '0px 10px' },
+    { opacity: 1, scale: '1', translate: '0px 0px' },
+  ], { duration: 520, delay: 60 + i * 85, easing: 'cubic-bezier(.34, 1.35, .5, 1)', fill: 'backwards' }));
+}
 
 const exWait = (ms) => new Promise(r => setTimeout(r, ms));
 function exFrames(n) {
@@ -72,14 +108,22 @@ function exSound(step) {
   } catch (e) {  }
 }
 
+// Kartu lagu yang tadi dimainkan (terpilih; cadangan: dicari lewat id lagu terakhir).
+function exFindTarget() {
+  let t = (selectedCardEl && selectedCardEl.isConnected) ? selectedCardEl : null;
+  if (!t) t = carouselCards().find(c => c.dataset.songId === lastPlayedId) || null;
+  return t;
+}
 function exitSourceFor(kind) {
   if (kind === 'pause') return psCoverEl;
   if (kind === 'gameover') return goCoverEl;
+  if (kind === 'versus') return vsResultsCover();
   return finalCoverEl;
 }
 function exitCardFor(kind) {
   if (kind === 'pause') return psCard;
   if (kind === 'gameover') return gameOver.querySelector('.gameover-card');
+  if (kind === 'versus') return vsResultsCard();
   return results.querySelector('.results-card');
 }
 
@@ -89,7 +133,8 @@ function exCleanup() {
   exitFx.style.pointerEvents = '';
   exCover.style.cssText = '';
   exCover.textContent = '';
-  if (exHiddenCover) { exHiddenCover.classList.remove('cp-src-empty'); exHiddenCover = null; }
+  exRelease();
+  exCover.style.visibility = '';
   exitBusy = false;
 }
 
@@ -125,7 +170,9 @@ async function exRun(kind) {
     const srcRect = srcEl ? srcEl.getBoundingClientRect() : null;
     const card = exitCardFor(kind);
     const songTitle = currentSong ? (currentSong.title || '') : '';
-    mdlCancel(exAnims); mdlCancel(exCoverAnims); mdlCancel(exCardAnims); mdlCancel(exInAnims);
+    mdlCancel(exAnims); mdlCancel(exCoverAnims); mdlCancel(exCardAnims); mdlCancel(exInAnims); mdlCancel(exLblIn);
+    exRelease();
+    exCover.style.visibility = '';
     exitFx.classList.add('on');
 
     // ---------- cover klon (dibuat sebesar ukuran TUJUAN supaya tetap tajam) ----------
@@ -184,16 +231,16 @@ async function exRun(kind) {
     swapped = true;
     mdlCancel(exCardAnims);
     if (srcEl) srcEl.style.visibility = '';
+    // menu lagu sudah ada di belakang tirai: kosongkan cover + sembunyikan label kartu tujuan sedini mungkin
+    if (haveCover) exHoldCard(exFindTarget());
     await exFrames(3);
     await exWait(reduced ? 40 : 90);
     if (token !== exToken) return;
 
-    const cards = carouselCards();
-    let tCard = (selectedCardEl && selectedCardEl.isConnected) ? selectedCardEl : null;
-    if (!tCard) tCard = cards.find(c => c.dataset.songId === lastPlayedId) || null;
+    const tCard = exFindTarget();
     const tCover = tCard && tCard.querySelector('.song-cover');
     const flies = haveCover && !!tCover;
-    if (flies) { tCover.classList.add('cp-src-empty'); exHiddenCover = tCover; }
+    if (flies) exHoldCard(tCard); else exRelease();
 
     // ---------- reveal ----------
     const t0 = performance.now();
@@ -240,8 +287,11 @@ async function exRun(kind) {
       if (token !== exToken) return;
       // mendarat: cover asli muncul, klon memudar, gelombang kecil + "pop"
       const lr = tCover.getBoundingClientRect();
-      exHiddenCover.classList.remove('cp-src-empty'); exHiddenCover = null;
-      mdlAnimate(exAnims, exCover, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'forwards' });
+      // serah-terima dalam SATU frame: klon hilang seketika, cover asli muncul di posisi yang sama
+      // (tidak ada crossfade, jadi cover tidak tampak dobel), lalu label menyusul satu per satu
+      exCover.style.visibility = 'hidden';
+      if (exHiddenCover) { exHiddenCover.classList.remove('cp-src-empty'); exHiddenCover = null; }
+      exLabelsShow(tCard);
       if (HAS_TRANSLATE && lr.width > 4) {
         try { tCover.animate([{ scale: '1.08' }, { scale: '1' }], { duration: 380, easing: mdlEaseOut }); } catch (e) {  }
         exRing.style.cssText = `left:${lr.left}px;top:${lr.top}px;width:${lr.width}px;height:${lr.height}px`;

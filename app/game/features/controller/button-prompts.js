@@ -293,6 +293,7 @@
   }
 
   function updateLaneHints(now, L) {
+    if (window.Versus && Versus.on()) { laneHintsEl.classList.remove('on'); return; }   // mode 2 pemain punya petunjuk sendiri
     var mode = laneHintMode();
     if (!mode || !ensureProbes()) { laneHintsEl.classList.remove('on'); return; }
     var wantPad = mode === 'pad';

@@ -98,6 +98,14 @@ function fillPauseInfo() {
   pauseOverlay.dataset.k = k.toFixed(4);
   psFillEl.style.width = (k * 100).toFixed(2) + '%';
   psKnobEl.style.left = (k * 100).toFixed(2) + '%';
+  if (VS.on) {
+    // dua pemain: dua angka bertumpuk, warna sesuai pemain
+    const pair = (f) => { const v = []; vsEach((p) => v.push('<i class="vs-pv p' + (p + 1) + '">' + f() + '</i>')); return v.join(''); };
+    psScoreEl.innerHTML = pair(() => NUM_FMT.format(Math.round(score)));
+    psComboEl.innerHTML = pair(() => NUM_FMT.format(combo));
+    psAccEl.innerHTML = pair(() => (judgedCount > 0 ? (calcAccuracy() * 100).toFixed(1) + '%' : '–'));
+    return;
+  }
   psScoreEl.textContent = NUM_FMT.format(Math.round(score));
   psComboEl.textContent = NUM_FMT.format(combo);
   psAccEl.textContent = judgedCount > 0 ? (calcAccuracy() * 100).toFixed(1) + '%' : '–';
@@ -183,7 +191,7 @@ function hidePauseOverlay() {
 function pauseGame() {
   if (mode !== 'playing' && mode !== 'countdown') return;
   if (mode === 'playing') {
-    flushHitFx();
+    vsEach(flushHitFx);
     frozenTime = getSongTime();
     pauseStartWall = performance.now();
   }
@@ -234,12 +242,7 @@ function tickCountdown() {
   const n = Math.ceil(rem / COUNTDOWN_STEP);
   if (n !== lastCountdownNum) {
     lastCountdownNum = n;
-    countdownEl.textContent = n;
-    countdownEl.animate([
-      { transform: 'scale(1.7)', opacity: 0 },
-      { transform: 'scale(1)', opacity: 1, offset: 0.25 },
-      { transform: 'scale(0.9)', opacity: 0.85 },
-    ], { duration: COUNTDOWN_STEP - 40, easing: 'ease-out' });
+    showCountdown(n, COUNTDOWN_STEP);
     playCountdownBeep(n);
   }
 }
@@ -277,11 +280,14 @@ function endCountdown() {
       anchorAudio = frozenTime;
       anchorPerf = smoothPerf = performance.now();
     }
-    resyncNotes(getSongTime());
-    for (let i = 0; i < active.length; i++) {
-      const n = active[i];
-      if (n.holding && !n.judged && !RUN_MODS.auto && !pressedLanes.has(n.lane)) breakHold(n);
-    }
+    const tNow = getSongTime();
+    vsEach(() => {
+      resyncNotes(tNow);
+      for (let i = 0; i < active.length; i++) {
+        const n = active[i];
+        if (n.holding && !n.judged && !RUN_MODS.auto && !pressedLanes.has(n.lane)) breakHold(n);
+      }
+    });
   };
 
   const startPlay = () => {

@@ -57,13 +57,15 @@
 
   kit.songRing = false; // di layar lagu: true bila fokus ada di tombol header (bukan carousel)
 
-  function onPress(btn) {
+  function onPress(btn, gi) {
+    if (window.VersusOptions && VersusOptions.rebinding()) { VersusOptions.finishPad(btn, gi); return; }
     if (kit.padRebind >= 0) { kit.finishPadRebind(btn); return; }
     wakeAudio();
     var L = layer();
 
     if (L === 'play') {
       if (btn === BTN_MENU) { try { pauseGame(); } catch (e) { /* abaikan */ } return; }
+      if (window.Versus && Versus.on()) { Versus.padDown(gi, btn, true); return; }   // 2 pemain: tiap controller milik satu pemain
       var ls = lanesOf(btn);
       for (var i = 0; i < ls.length; i++) { kit.padLaneDown[ls[i]] = (kit.padLaneDown[ls[i]] || 0) + 1; try { laneDown(ls[i]); } catch (e) { /* abaikan */ } }
       return;

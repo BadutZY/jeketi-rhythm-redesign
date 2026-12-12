@@ -66,20 +66,26 @@ function layoutField() {
   if (F.lw && W === F.W && H === F.H && dpr === F.dpr && Math.abs(topY - F.topY) < 2) return;
   F.left = r.left; F.top = r.top; F.topY = topY;
   F.W = W; F.H = H; F.dpr = dpr; F.cx = W / 2;
-  const fieldW = Math.min(W * 0.58, H * 1.15, 820);
+  // mode 2 pemain: lintasan mengisi hampir seluruh panelnya (panel kiri dan kanan sama lebar)
+  const fieldW = Math.min(W * (VS.on ? 0.94 : 0.58), H * 1.15, 820);
   F.lw = fieldW / 4;
   F.hitY = Math.round(H * 0.78);
   F.yH = (F.topY - F.hitY * S_FAR) / (1 - S_FAR);
   F.recH = F.lw * 0.42;
   F.noteW = F.lw * 0.88;
   F.noteH = F.lw * 0.34;
-  for (const cv of [fieldCv, fieldBgCv]) {
+  for (const cv of fieldCanvases()) {
     cv.width = Math.round(W * dpr);
     cv.height = Math.round(H * dpr);
   }
   buildSprites();
   drawStatic();
-  drawField(getSongTime(), 16);
+  vsEach(() => drawField(getSongTime(), 16));
+  if (VS.on) vsLayoutHints();
+}
+// semua canvas lintasan (dua pemain di mode versus)
+function fieldCanvases() {
+  return VS.on ? VS.slots.flatMap((s) => [s.fieldCv, s.fieldBgCv]) : [fieldCv, fieldBgCv];
 }
 
 function buildSprites() {
@@ -146,7 +152,8 @@ function spawnFlare(lane, name) {
   fxFlares.push({ lane, t0: performance.now(), big });
 }
 
-function drawStatic() {
+function drawStatic() { vsEach(drawStaticOne); }
+function drawStaticOne() {
   const F = FIELD, c = bgCtx;
   c.setTransform(F.dpr, 0, 0, F.dpr, 0, 0);
   c.clearRect(0, 0, F.W, F.H);

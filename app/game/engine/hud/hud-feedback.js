@@ -70,12 +70,14 @@ function updateComboVisuals() {
     setComboHidden();
   } else if (combo === 0) {
   }
-  const ts = '' + tier;
+  // efek latar mengikuti combo tertinggi (mode 2 pemain: dari kedua pemain)
+  const ac = vsAmbientCombo(), at = getTier(ac), ts = '' + at;
   if (document.body.getAttribute('data-tier') !== ts) document.body.setAttribute('data-tier', ts);
-  petals.setTier(tier);
-  document.body.classList.toggle('tier-jump', !!(currentSong && currentSong.noteJump && combo >= currentSong.noteJump));
-  setThemeTier(tier);
-  magicFx.setCombo(combo);
+  petals.setTier(at);
+  document.body.classList.toggle('tier-jump', !!(currentSong && currentSong.noteJump && ac >= currentSong.noteJump));
+  setThemeTier(at);
+  magicFx.setCombo(ac);
+  if (VS.on) { scoreEl.dataset.tier = tier; vsPaintMeter(comboEl, combo >= COMBO_SHOW_FROM ? combo : 0); }
 }
 
 // Saat MISS kotak combo cukup dikosongkan (state 'off' = kotak putus-putus kosong).

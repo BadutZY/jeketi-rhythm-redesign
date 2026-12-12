@@ -1,0 +1,60 @@
+/* ==========================================================================
+   VERSUS OPTIONS
+   --------------------------------------------------------------------------
+   Sub-tab SOLO / PLAYER 1 / PLAYER 2 di Option > CONTROLS. Blok tombol memakai kelas
+   bawaan (opt-set, opt-keyset, opt-keys, opt-key) sehingga tampil sama seperti SOLO;
+   file ini hanya menambah bar sub-tab, pembungkus panel dan menu pilih device.
+   ========================================================================== */
+
+#option-overlay .opt-subtabs { display: flex; gap: 10px; padding: 2px 2px 6px; }
+
+#option-overlay .opt-subtab {
+  --sc: #ff9a3c; flex: 1 1 0; min-width: 0; box-sizing: border-box; margin: 0; padding: 12px 10px;
+  border-radius: 999px; border: 3px solid #fff; cursor: pointer; outline: none; touch-action: manipulation;
+  font: 800 14px/1 'Fredoka', var(--font-game), sans-serif; letter-spacing: .12em; white-space: nowrap; text-align: center;
+  color: var(--ox-ink); background: #fff; text-shadow: none;
+  box-shadow: 0 4px 0 rgba(58, 33, 64, .14), 0 8px 14px rgba(58, 33, 64, .08);
+  transition: transform .2s var(--ox-spring), box-shadow .2s, background .2s, color .2s;
+}
+
+@media (hover: hover) {
+  #option-overlay .opt-subtab:hover { transform: translateY(-2px); }
+}
+
+#option-overlay .opt-subtab:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(58, 33, 64, .14); }
+
+#option-overlay .opt-subtab[aria-selected="true"] {
+  color: #fff; text-shadow: 0 2px 0 rgba(0, 0, 0, .22);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sc) 62%, #fff), var(--sc));
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--sc) 65%, #000), 0 8px 16px color-mix(in srgb, var(--sc) 35%, transparent);
+}
+
+#option-overlay .opt-subtab:focus-visible { box-shadow: 0 4px 0 rgba(58, 33, 64, .14), 0 0 0 4px rgba(255, 210, 63, .9); }
+
+/* pembungkus: jarak antar blok sama seperti panel, isi masuk dengan animasi tiap pindah sub-tab */
+#option-overlay .opt-subpane { display: flex; flex-direction: column; gap: 10px; flex: none; min-width: 0; }
+#option-overlay .opt-subpane[hidden] { display: none; }
+#option-overlay.show .opt-pane.on > .opt-subpane { animation: none; }
+#option-overlay.show .opt-subpane:not([hidden]) > * { animation: opt-rise .55s var(--ox-out) both; animation-delay: calc(var(--k, 0) * .06s); }
+
+/* pesan ditolak (tombol sudah dipakai pemain lain) */
+#option-overlay .opt-desc.vso-bad { color: #d6313f; font-weight: 700; }
+
+/* pilihan device controller */
+#option-overlay .vso-dev {
+  grid-column: 3; justify-self: end; box-sizing: border-box; width: clamp(150px, 26vw, 260px); max-width: 100%; margin: 0; padding: 10px 14px;
+  border-radius: 999px; border: 2px solid rgba(58, 33, 64, .14); background: #fff; color: var(--ox-ink); cursor: pointer; outline: none;
+  font: 700 13px/1.1 'Fredoka', var(--font-game), sans-serif; text-overflow: ellipsis;
+  box-shadow: 0 3px 0 rgba(58, 33, 64, .14);
+}
+
+#option-overlay .vso-dev:focus-visible { box-shadow: 0 0 0 3px #ffd23f; }
+
+@media (max-width: 760px), (max-height: 520px) {
+  #option-overlay .opt-subtab { padding: 10px 6px; font-size: 12px; letter-spacing: .08em; }
+  #option-overlay .vso-dev { grid-column: 2 / -1; justify-self: stretch; width: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #option-overlay.show .opt-subpane:not([hidden]) > * { animation: none; }
+}

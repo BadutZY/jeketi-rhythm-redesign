@@ -389,3 +389,31 @@ Kredit: game asli [JEKETI RHYTHM](https://jeketi-rhythm.web.id/). Daftar kredit 
 [Kembali ke Atas](#jeketi-rhythm)
 
 </div>
+## 2 Player Versus (PC / laptop)
+
+Mode bermain berdua di satu layar. Hanya tersedia di perangkat dengan mouse atau keyboard (layar minimal 900 px lebar); pemain HP tetap bermain 1 pemain.
+
+Alur:
+1. Pilih lagu, tekan PLAY, lalu YES di modal.
+2. Modal "HOW MANY PLAYERS?" muncul. Pilih 2 PLAYERS.
+3. Pemain 1 memilih center dari lineup, tekan NEXT. Pemain 2 memilih center dari lineup yang sama, tekan YES.
+4. Layar terbagi: lintasan P1 di kiri, lintasan P2 di kanan, skor + combo + life kedua pemain di kolom tengah (P1 di sisi kiri kolom, P2 di sisi kanan, sejajar dan simetris).
+
+Aturan:
+- Mod (Mods) berlaku untuk kedua pemain dan chart yang sama dipakai keduanya.
+- Pemain yang nyawanya habis ditandai FAILED, pemain lain terus bermain. Pemenang: skor tertinggi (lawan gagal berarti pemain lain menang), skor sama berarti DRAW.
+- Mode 2 pemain tidak memberi point, tidak masuk leaderboard, dan tidak menyimpan best score.
+
+Pengaturan (Option > CONTROLS, sub-tab SOLO / PLAYER 1 / PLAYER 2):
+- Keyboard tiap pemain. Default P1: A S D F, P2: J K L ;. Tombol yang sudah dipakai pemain lain ditolak.
+- Controller tiap pemain (4 lajur). Tiap pemain memilih device: Auto, Keyboard only, atau controller tertentu. Banyak controller terdeteksi sekaligus.
+- Disimpan di localStorage `jeketi.vs` (tidak ikut export save data karena khusus perangkat).
+
+Struktur kode (`app/game/engine/versus/`, satu file satu fitur):
+- `versus-state.js`: state per pemain (pertukaran konteks), pengaturan tersimpan, penugasan controller.
+- `versus-stage.js`: panggung 2 lintasan, HUD pemain 2, petunjuk tombol, FAILED.
+- `versus-input.js`: routing keyboard dan controller ke pemain.
+- `versus-flow.js`: modal jumlah pemain, urutan pilih center, layar hasil.
+- `versus-options.js`: tab 2 PLAYERS di Option.
+
+Cara kerja singkat: mesin game memakai variabel global untuk satu pemain. Mode 2 pemain tidak menduplikasi logika; setiap pemain punya satu slot state dan `vsUse(i)` menukarnya ke variabel global, jadi penilaian, animasi, dan efek pemain 2 memakai kode yang sama persis dengan pemain 1. CSS HUD asli dipakai ulang lewat `:is(#id, [data-vs="..."])`.

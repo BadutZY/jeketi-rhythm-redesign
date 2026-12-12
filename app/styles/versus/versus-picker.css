@@ -1,0 +1,156 @@
+/* ==========================================================================
+   VERSUS PICKER
+   --------------------------------------------------------------------------
+   Modal pilih 1 / 2 pemain (#vs-players) dan label pemain di layar pilih center.
+   ========================================================================== */
+
+#vs-players { position: fixed; inset: 0; z-index: 2700; display: none; align-items: center; justify-content: center; padding: 14px; user-select: none; }
+#vs-players.show { display: flex; }
+#vs-players.out { pointer-events: none; }
+
+.vp-backdrop {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 42%, rgba(70, 24, 84, 0.55), rgba(5, 2, 10, 0.86) 72%);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+
+.vp-box {
+  position: relative; box-sizing: border-box; width: min(94vw, 700px); padding: clamp(18px, 4vh, 34px) clamp(18px, 3vw, 36px) clamp(16px, 3vh, 26px);
+  background: var(--paper, #fdf6e3); color: #3a2140; text-align: center; border-radius: 22px;
+  border: 4px solid #fff; box-shadow: 0 18px 54px rgba(0, 0, 0, 0.7), 0 0 0 5px rgba(255, 107, 166, 0.55);
+  font-family: 'Fredoka', var(--font-game, sans-serif);
+}
+
+.vp-x {
+  position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border-radius: 50%; cursor: pointer;
+  display: grid; place-items: center; color: #fff; background: linear-gradient(180deg, #ff9db4, #e0486a); border: 3px solid #fff; box-shadow: 0 3px 0 #a02a48;
+}
+.vp-x svg { width: 18px; height: 18px; }
+.vp-x:focus-visible, .vp-opt:focus-visible { outline: 3px solid #ffd23f; outline-offset: 3px; }
+
+.vp-title { font: 900 clamp(24px, 5.6vh, 40px) / 1.05 var(--font-impact, 'Fredoka', sans-serif); letter-spacing: 0.5px; color: #e0488a; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.12); }
+
+.vp-opts { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(12px, 2.4vw, 24px); margin-top: clamp(14px, 3vh, 24px); }
+
+.vp-opt {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;
+  padding: clamp(14px, 3vh, 26px) 10px clamp(12px, 2.4vh, 20px); border-radius: 18px; border: 4px solid #fff; color: #fff;
+  font-family: inherit; transition: transform 0.22s cubic-bezier(0.34, 1.4, 0.5, 1), box-shadow 0.22s, filter 0.22s;
+}
+
+.vp-1 { background: linear-gradient(180deg, #ff9cc6, #e0488a); box-shadow: 0 6px 0 #a02a60, 0 0 0 3px rgba(255, 107, 166, 0.4); }
+.vp-2 { background: linear-gradient(180deg, #8fcaff, #2f7fd8); box-shadow: 0 6px 0 #1d56a0, 0 0 0 3px rgba(77, 168, 255, 0.45); animation: vp-pulse 1.4s ease-in-out infinite; }
+
+.vp-opt:hover, .vp-opt:focus-visible { transform: translateY(-5px) scale(1.04); filter: brightness(1.08); }
+.vp-opt:active { transform: translateY(2px) scale(0.98); }
+
+.vp-ic { display: flex; gap: 2px; height: clamp(44px, 10vh, 78px); }
+.vp-ic svg { height: 100%; width: auto; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.25)); }
+.vp-2 .vp-ic svg:first-child { color: #ffd0e4; }
+
+.vp-opt b { font: 900 clamp(20px, 4.4vh, 30px) / 1 var(--font-impact, 'Fredoka', sans-serif); letter-spacing: 1px; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); }
+.vp-opt small { font: 600 clamp(11px, 2.2vh, 14px) / 1.2 'Fredoka', sans-serif; opacity: 0.92; }
+
+.vp-note { margin-top: clamp(12px, 2.4vh, 20px); font: 500 clamp(11px, 2.1vh, 14px) / 1.35 'Fredoka', sans-serif; opacity: 0.7; }
+
+@keyframes vp-pulse { 50% { transform: scale(1.025); } }
+
+@media (prefers-reduced-motion: reduce) { .vp-2 { animation: none; } }
+
+/* label PLAYER 1 / PLAYER 2 di layar pilih center */
+.cs-player {
+  display: inline-block; margin: 0 auto 8px; padding: 0.3em 1.3em; border-radius: 999px; border: 3px solid #fff; color: #fff;
+  font: 900 clamp(13px, 2.6vh, 20px) / 1 var(--font-impact, sans-serif); letter-spacing: 0.16em; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  animation: vp-pulse 1.6s ease-in-out infinite;
+}
+.cs-player[hidden] { display: none; }
+.cs-player[data-p="1"] { background: linear-gradient(180deg, #ff8fbc, #e0488a); box-shadow: 0 0 18px rgba(255, 107, 166, 0.8); }
+.cs-player[data-p="2"] { background: linear-gradient(180deg, #86c4ff, #2f7fd8); box-shadow: 0 0 18px rgba(77, 168, 255, 0.8); }
+.cs-head { text-align: center; }
+
+/* ---------- tanda center tiap pemain di layar pilih center (mode 2 pemain) ---------- */
+.cs-picks { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+
+.cs-chip {
+  --cs-chip-cw: clamp(30px, 8.4dvh, 46px);
+  position: absolute; top: max(10px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 8px;
+  padding: 5px 14px 5px 5px; border-radius: 16px; border: 2.5px solid #fff; color: #fff; max-width: 34vw; box-sizing: border-box;
+  opacity: 0; visibility: hidden; transform: translateY(-14px) scale(0.6); transform-origin: top left;
+  transition: opacity 0.22s ease, transform 0.3s ease, visibility 0s linear 0.3s;
+}
+.cs-chip[data-p="1"] { left: max(12px, env(safe-area-inset-left)); background: linear-gradient(180deg, rgba(255, 143, 188, 0.94), rgba(224, 72, 138, 0.94)); box-shadow: 0 0 16px rgba(255, 107, 166, 0.75), 0 3px 0 #a02a60; }
+.cs-chip[data-p="2"] {
+  right: calc(max(12px, env(safe-area-inset-right)) + clamp(36px, 9dvh, 46px) + 10px); transform-origin: top right;
+  background: linear-gradient(180deg, rgba(134, 196, 255, 0.94), rgba(47, 127, 216, 0.94)); box-shadow: 0 0 16px rgba(77, 168, 255, 0.75), 0 3px 0 #1d56a0;
+}
+.cs-chip.on {
+  opacity: 1; visibility: visible; transform: none;
+  transition: opacity 0.25s ease, transform 0.6s cubic-bezier(0.3, 1.6, 0.5, 1), visibility 0s;
+}
+
+.cs-chip-card { position: relative; flex: none; width: var(--cs-chip-cw); aspect-ratio: 3 / 4; border-radius: 6px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4)); }
+.cs-chip-card .tcard { position: absolute; inset: 0; width: 100%; cursor: inherit; }
+
+.cs-chip-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.1; text-align: left; }
+.cs-chip-txt small { font: 800 clamp(8px, 1.9dvh, 11px) / 1 'Fredoka', sans-serif; letter-spacing: 0.14em; opacity: 0.95; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3); }
+.cs-chip.locked .cs-chip-txt small::after { content: ' \2713'; }
+.cs-chip-txt b { font: 800 clamp(11px, 2.6dvh, 15px) / 1.15 'Fredoka', sans-serif; max-width: 20vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3); }
+
+/* label P1 / P2 di kartu yang sudah dikunci pemain (muncul setelah kartu kembali ke slotnya) */
+.cs-lock {
+  position: absolute; left: 4%; top: -3%; z-index: 8; display: inline-flex; align-items: center; gap: 0.25em; pointer-events: none; white-space: nowrap;
+  padding: 0.14em 0.7em 0.14em 0.5em; border-radius: 999px; border: 2px solid #fff; color: #fff;
+  font: 900 calc(var(--cs-cw) * 0.11) / 1.2 'Fredoka', sans-serif; letter-spacing: 0.08em; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  opacity: 0; transform: translateY(-30%) scale(0.4); transform-origin: left top;
+  transition: opacity 0.16s ease, transform 0.2s ease-in;
+}
+.cs-lock svg { width: 0.95em; height: 0.95em; flex: none; }
+.cs-lock.on { opacity: 1; transform: none; transition: opacity 0.2s ease, transform 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.cs-lock[data-p="1"] { background: linear-gradient(180deg, #ff8fbc, #e0488a); box-shadow: 0 0 12px rgba(255, 107, 166, 0.8), 0 2px 0 #a02a60; }
+.cs-lock[data-p="2"] { background: linear-gradient(180deg, #86c4ff, #2f7fd8); box-shadow: 0 0 12px rgba(77, 168, 255, 0.8), 0 2px 0 #1d56a0; }
+
+/* Kedua pemain memilih kartu yang sama: tanda P2 pindah ke sisi kanan supaya tidak menumpuk tanda P1 */
+.cs-lock[data-p="2"]:not(:only-of-type) { left: auto; right: 4%; transform-origin: right top; }
+
+/* ---------- tahap REVIEW (mode 2 pemain): kedua center sudah dipilih, game belum mulai ---------- */
+#center-stage.review .cs-slot { pointer-events: none; cursor: default; }
+
+.cs-foot-review {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: clamp(8px, 2vw, 18px);
+  opacity: 0; transform: translateY(16px) scale(0.96); visibility: hidden; pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.3s;
+}
+#center-stage.review .cs-foot-pick { opacity: 0; transform: translateY(-10px); visibility: hidden; pointer-events: none; transition: opacity 0.25s ease, transform 0.35s ease, visibility 0s linear 0.25s; }
+#center-stage.review .cs-foot-review {
+  opacity: 1; transform: none; visibility: visible; pointer-events: auto;
+  transition: opacity 0.55s 0.25s ease, transform 0.8s 0.25s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+}
+
+.cs-chg {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; cursor: pointer; color: #fff; white-space: nowrap;
+  border: 3px solid #fff; border-radius: 999px; min-height: clamp(34px, 8.4dvh, 48px); padding: 0 clamp(10px, 2vw, 22px);
+  font: 900 clamp(11px, 3dvh, 17px) / 1 var(--font-impact, 'Fredoka', sans-serif); letter-spacing: 0.5px; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s ease, filter 0.15s ease; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.cs-chg svg { width: 1.15em; height: 1.15em; flex: none; }
+.cs-chg[data-p="1"] { background: linear-gradient(180deg, #ff8fbc, #e0488a); box-shadow: 0 4px 0 #a02a60; }
+.cs-chg[data-p="2"] { background: linear-gradient(180deg, #86c4ff, #2f7fd8); box-shadow: 0 4px 0 #1d56a0; }
+.cs-start { min-width: clamp(150px, 26vw, 240px); }
+.cs-chg:focus-visible, .cs-start:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+@media (hover: hover) {
+  .cs-chg:hover { transform: translateY(-2px); filter: brightness(1.08); }
+}
+.cs-chg:active { transform: translateY(3px); }
+
+@media (max-width: 640px) {
+  .cs-chg svg { display: none; }
+}
+
+@media (max-height: 430px) {
+  .cs-chip { padding: 3px 10px 3px 3px; gap: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-chip, .cs-chip.on, .cs-lock { transition: opacity 0.15s ease; transform: none; }
+  .cs-foot-review, #center-stage.review .cs-foot-review { transition: opacity 0.15s ease; transform: none; }
+}

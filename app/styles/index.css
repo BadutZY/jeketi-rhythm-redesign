@@ -95,5 +95,11 @@
 /* ---- leaderboard ---- */
 @import "./leaderboard/leaderboard.css";
 
+/* ---- versus (2 pemain) ---- */
+@import "./versus/versus-stage.css";
+@import "./versus/versus-picker.css";
+@import "./versus/versus-results.css";
+@import "./versus/versus-options.css";
+
 /* ---- notices ---- */
 @import "./notices/new-player-notice.css";

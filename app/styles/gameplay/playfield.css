@@ -159,7 +159,7 @@ body[data-tier="4"] .note::before {
 
 #screen-flash.active { opacity: 1; }
 
-#miss-flash {
+:is(#miss-flash, [data-vs="miss"]) {
   position: fixed;
   top: -8px;
   left: -8px;
@@ -180,9 +180,9 @@ body[data-tier="4"] .note::before {
   backface-visibility: hidden;
 }
 
-#miss-flash.active { opacity: 1; }
+:is(#miss-flash, [data-vs="miss"]).active { opacity: 1; }
 
-#miss-flash.bad {
+:is(#miss-flash, [data-vs="miss"]).bad {
   background: radial-gradient(
     ellipse at center,
     rgba(255, 152, 0, 0.22) 0%,

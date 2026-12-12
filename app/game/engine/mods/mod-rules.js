@@ -12,7 +12,7 @@ let RUN_MODS = { auto: false, nf: false, sd: false, pf: false, ez: false, hr: fa
 let PLAY_RATE = 1;
 let MOD_LANE_MAP = [0, 1, 2, 3];
 let hdRevealUntil = 0;
-const autoUp = [0, 0, 0, 0];   // Autoplay: kapan efek tombol lajur dilepas (Infinity = sedang menahan hold)
+let autoUp = [0, 0, 0, 0];   // Autoplay: kapan efek tombol lajur dilepas (Infinity = sedang menahan hold)
 
 /* ---------------------------- MODS: helper gameplay ---------------------------- */
 // Kecepatan lagu (Double Time). defaultPlaybackRate ikut diset karena browser mereset playbackRate
@@ -64,18 +64,18 @@ function modMissLimit(base) {
 
 // Gagal di tengah lagu (mod PERFECT): tampilkan dulu judgement terakhir, lalu Game Over.
 function failRun() {
-  if (mode !== 'playing') return;
+  if (!runLive()) return;
   try { flushHitFx(); } catch (e) {  }
-  triggerGameOver();
+  failNow();
 }
 
 // Dipanggil setiap kali ada MISS (note terlewat / hold terlepas).
 function missFailCheck() {
-  if (mode !== 'playing') return;
+  if (!runLive()) return;
   if (RUN_MODS.auto) return;
-  if (RUN_MODS.sd || RUN_MODS.pf) { triggerGameOver(); return; }
+  if (RUN_MODS.sd || RUN_MODS.pf) { failNow(); return; }
   if (RUN_MODS.nf) return;
-  if (missCount >= missLimit) triggerGameOver();
+  if (missCount >= missLimit) failNow();
 }
 
 // Autoplay: tekan note dengan selisih waktu 0 ms (selalu PERFECT, tidak bergantung frame rate).

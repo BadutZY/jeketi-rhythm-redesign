@@ -6,8 +6,10 @@
 
 function prewarmHud() {
   const still = (el, tf) => { try { el.animate([{ transform: tf }, { transform: tf }], { duration: 40 }); } catch (e) {  } };
-  still(judgementEl, 'translateX(-50%)'); still(timingEl, 'translateX(-50%)'); still(tierBanner, 'translateX(-50%)');
-  still(scoreEl, 'scale(1)'); still(comboEl, 'translateX(-50%) scale(1)');
+  vsEach(() => {
+    still(judgementEl, 'translateX(-50%)'); still(timingEl, 'translateX(-50%)'); still(tierBanner, 'translateX(-50%)');
+    still(scoreEl, 'scale(1)'); still(comboEl, 'translateX(-50%) scale(1)');
+  });
 }
 function warmAudio() {
   try {
@@ -28,10 +30,12 @@ let warmFxPending = false;
 function warmFx() {
   if (mode !== 'starting' || fxLite()) return;
   try {
-    spawnShockwave(1, 'perfect', 2); spawnShockwave(2, 'great', 2);
-    spawnParticles(1, 'perfect', 8); spawnParticles(2, 'great', 6); spawnParticles(3, 'good', 4);
-    spawnFlare(1, 'PERFECT'); spawnFlare(2, 'GREAT');
-    releaseFx();
+    vsEach(() => {
+      spawnShockwave(1, 'perfect', 2); spawnShockwave(2, 'great', 2);
+      spawnParticles(1, 'perfect', 8); spawnParticles(2, 'great', 6); spawnParticles(3, 'good', 4);
+      spawnFlare(1, 'PERFECT'); spawnFlare(2, 'GREAT');
+      releaseFx();
+    });
   } catch (e) {  }
   warmFxPending = true;
 }

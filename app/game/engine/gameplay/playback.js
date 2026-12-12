@@ -5,6 +5,23 @@
    ========================================================================== */
 
 const START_COUNTDOWN_STEP = 1000;
+
+// Satu pintu untuk angka hitung mundur (awal lagu dan setelah pause).
+// 1 pemain: satu angka di tengah layar. 2 pemain: satu angka biasa (tanpa lingkaran / label) di tengah lintasan tiap pemain.
+function showCountdown(n, stepMs) {
+  let targets = [countdownEl];
+  if (VS.on) {
+    countdownEl.innerHTML = [1, 2].map((p) => '<div class="cd-side cd-p' + p + '"><b>' + n + '</b></div>').join('');
+    targets = Array.from(countdownEl.querySelectorAll('b'));
+  } else {
+    countdownEl.textContent = n;
+  }
+  targets.forEach((el) => el.animate([
+    { transform: 'scale(1.7)', opacity: 0 },
+    { transform: 'scale(1)', opacity: 1, offset: 0.25 },
+    { transform: 'scale(0.9)', opacity: 0.85 },
+  ], { duration: stepMs - 40, easing: 'ease-out' }));
+}
 function runStartCountdown(token, done) {
   let n = 3;
   const step = () => {
@@ -14,12 +31,7 @@ function runStartCountdown(token, done) {
     if (n === 2) autoPickQuality();
     if (n === 1) warmFx();
     countdownEl.classList.add('show');
-    countdownEl.textContent = n;
-    countdownEl.animate([
-      { transform: 'scale(1.7)', opacity: 0 },
-      { transform: 'scale(1)', opacity: 1, offset: 0.25 },
-      { transform: 'scale(0.9)', opacity: 0.85 },
-    ], { duration: START_COUNTDOWN_STEP - 40, easing: 'ease-out' });
+    showCountdown(n, START_COUNTDOWN_STEP);
     try { playCountdownBeep(n); } catch (e) {  }
     n--;
     setTimeout(step, START_COUNTDOWN_STEP);
@@ -40,6 +52,7 @@ function setupTreasure() {
 
 function startPlayback() {
   hideResults();
+  vsHideResults();
   hideGameOverScreen();
   hidePauseOverlay();
   hideTransientHud();
@@ -53,15 +66,22 @@ function startPlayback() {
   applyHitWindows();
   buildLaneMap();
   if (window.Mods) Mods.hud(RUN_MODS);
-  resetRunState();
-  scoreMult = 1;
-  if (window.Shop) { const run = Shop.beginRun(currentSong); scoreMult = run.mult; }
   missLimit = modMissLimit(Math.min(20, Math.max(10, Math.ceil(currentChart.length * 0.05))));
-  updateLife();
-  buildQueue(currentChart);
-  { const total = perfectRunTotal(); scoreNorm = total > 0 ? BASE_MAX_SCORE / total : 1; }
-  if (RUN_MODS.auto) { treasureNote = null; treasureGot = false; } else setupTreasure();
-  setComboHidden();
+  if (VS.on) VS.failed = [false, false];
+  document.querySelectorAll('.vs-fail').forEach((el) => el.classList.remove('show'));
+  // tiap pemain: state sendiri, bonus lineup + center sendiri, antrean note sendiri
+  vsEach((p) => {
+    resetRunState();
+    scoreMult = 1;
+    if (window.Shop) { const run = Shop.beginRun(currentSong, VS.on ? p : undefined); scoreMult = run.mult; if (VS.on) VS.runs[p] = run; }
+    updateLife();
+    buildQueue(currentChart);
+    { const total = perfectRunTotal(); scoreNorm = total > 0 ? BASE_MAX_SCORE / total : 1; }
+    setComboHidden();
+    scoreEl.textContent = 'Score: 0';
+    if (VS.on) { scoreEl.dataset.tier = 0; vsPaintMeter(comboEl, 0); }
+  });
+  if (RUN_MODS.auto || VS.on) { treasureNote = null; treasureGot = false; } else setupTreasure();
   document.body.dataset.tier = 0;
   petals.clear();
   petals.setTier(0);
@@ -78,7 +98,6 @@ function startPlayback() {
   petals.setHeart(currentSong && currentSong.petalHeart);
   applySongFx(currentSong);
   applySongTheme(currentSong);
-  scoreEl.textContent = 'Score: 0';
   qBegin();
   measureLane();
 

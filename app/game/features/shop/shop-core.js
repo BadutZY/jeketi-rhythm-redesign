@@ -289,13 +289,15 @@
   const songKey = (s) => (s && (s.id || s.title)) || '';
   const centerOf = (song, ids) => (kit.centerPick && kit.centerPick.song === songKey(song) && ids.indexOf(kit.centerPick.id) >= 0 ? kit.centerPick.id : null);
   kit.run = { mult: 1, bonus: 0, cards: [] };
-  function beginRun(song) {
+  // slot: nomor pemain (mode 2 pemain). kit.vsCenters = [pilihan center P1, pilihan center P2] diisi oleh Versus.
+  function beginRun(song, slot) {
     const ids = song ? autoLineup(song) : [];
+    if (slot != null && kit.vsCenters) kit.centerPick = kit.vsCenters[slot] || null;
     const center = centerOf(song, ids);
     const b = calc(ids, song, center);
     const oshi = getOshi();
     kit.run = { mult: 1 + b.total / 100, bonus: b.total, center, breakdown: b, cards: ids.map(id => ({ id, tier: bestT(id), oshi: id === oshi, center: id === center })) };
-    kit.showHud(kit.run);
+    kit.showHud(kit.run, slot);
     return kit.run;
   }
   const getRun = () => kit.run;
